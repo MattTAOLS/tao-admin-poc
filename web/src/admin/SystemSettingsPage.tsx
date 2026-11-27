@@ -10,7 +10,7 @@ import { LoadError, TextLink, errorText, formatDateTime } from './ui'
 import { torontoMonth } from './toronto'
 import {
   EDITABLE, FEED_SOURCES, KIND_LABEL, KIND_ORDER, RUN_CONFLICT, RUN_STATUS, SETTING_LABEL, TEMPLATE_FIELDS, TOLERANCE_MEANS, asBool, asCalendar,
-  asDefaults, asFeeds, asTemplates, cap, feedsErrors, isRequired, newsApi, parseRules, prefillCalendar, runFinished, setPref, settingDiff, settingsApi,
+  asDefaults, asFeeds, asTemplates, cap, feedsErrors, isRequired, newsApi, parseRules, prefillCalendar, runErrorText, runFinished, setPref, settingDiff, settingsApi,
   sourceLabel, timeZones, validDay, type Calendar, type Defaults, type Feeds, type NewsRun, type Setting, type Templates,
 } from './settings'
 import NewsSourcesSection, { RECHECK_TEXT, RecheckDialog, RunStatsCell } from './NewsSourcesSection'
@@ -561,7 +561,12 @@ function NewsRuns({ feedsOn, schedule }: { feedsOn: boolean; schedule: string })
                     <td>{r.errors.length === 0 ? <span className="adm-muted">None</span> : (
                       <details className="adm-runerr">
                         <summary>{r.errors.length} error{r.errors.length === 1 ? '' : 's'}</summary>
-                        <ul>{r.errors.map((x, i) => <li key={i}>{[x.company_slug ?? 'All companies', sourceLabel(x.source)].join(' · ')}: {x.message}</li>)}</ul>
+                        <ul>{r.errors.map((x, i) => (
+                          <li key={i}>
+                            {(x.company_slug ? `${cap(x.company_slug.replace(/-/g, ' '))}: ` : '') + runErrorText(x)}
+                            {x.message && <span className="adm-runerr__raw">Details: {x.message}</span>}
+                          </li>
+                        ))}</ul>
                       </details>
                     )}</td>
                     <td><RunStatsCell stats={r.stats} /></td>

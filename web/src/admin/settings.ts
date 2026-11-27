@@ -112,12 +112,31 @@ export function timeZones(current?: string): string[] {
 }
 export const sourceLabel = (s: string) => FEED_SOURCES.find(x => x.id === s)?.label ?? SOURCE_NAME[s] ?? s
 
+/** Wave F: `code` says what kind of problem; runs from before it have none. */
+export type NewsRunErrorCode = 'rate_limited' | 'source_down' | 'page_unreadable' | 'check_unavailable' | 'no_credentials' | 'other'
+export type NewsRunError = { company_slug?: string | null; source: string; message: string; code?: NewsRunErrorCode | string | null }
+const RUN_ERROR_SOURCE: Record<string, string> = { google_news: 'Google News', gdelt: 'GDELT', worker: 'the news worker' }
+/** One plain sentence per run error. The company profile prints the same sentences; keep them word for word. */
+export function runErrorText(e: Pick<NewsRunError, 'source' | 'code'>): string {
+  const src = RUN_ERROR_SOURCE[e.source] ?? e.source
+  // At the start of a sentence "the news worker" takes a capital; a source without a label keeps its own spelling.
+  const Src = e.source in RUN_ERROR_SOURCE ? src.charAt(0).toUpperCase() + src.slice(1) : src
+  switch (e.code) {
+    case 'rate_limited': return `${Src} asked us to slow down, so some searches were skipped. Try again in a few minutes.`
+    case 'source_down': return `${Src} did not answer.`
+    case 'page_unreadable': return 'An article page could not be read, so its date is not confirmed.'
+    case 'check_unavailable': return 'The story check could not run. Those stories are checked on the next run.'
+    case 'no_credentials': return `${Src} is not set up on this server.`
+    default: return `Something else went wrong with ${src}.`
+  }
+}
+
 export type NewsRunStatus = 'queued' | 'running' | 'ok' | 'partial' | 'failed'
 export type NewsRun = {
   id: string; trigger: 'schedule' | 'manual' | 'recheck' | string; status: NewsRunStatus | string
   queued_at: string; started_at: string | null; finished_at: string | null
   companies: number; items_added: number; adverse_added: number
-  errors: { company_slug?: string | null; source: string; message: string }[]
+  errors: NewsRunError[]
   /** Wave E (E10); {} or absent for runs from before wave E. */
   stats?: RunStats
   /** A manual run for one company (Run now on its profile); null or absent = every company. */
