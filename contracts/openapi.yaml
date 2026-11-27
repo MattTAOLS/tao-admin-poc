@@ -1066,7 +1066,7 @@ components:
         companies: { type: integer }
         items_added: { type: integer }
         adverse_added: { type: integer }
-        errors: { type: array, items: { type: object, required: [source, message], properties: { company_slug: { type: [string, 'null'] }, source: { type: string }, message: { type: string } } } }
+        errors: { type: array, items: { type: object, required: [source, message], properties: { company_slug: { type: [string, 'null'] }, source: { type: string }, message: { type: string }, code: { type: string, enum: [rate_limited, source_down, page_unreadable, check_unavailable, no_credentials, other], description: 'wave F: what kind of problem; absent on runs from before it. The UI prints one plain sentence per code and keeps message as detail.' } } } }
         stats:
           type: object
           description: 'Filled as the run goes; {} for runs from before wave E.'

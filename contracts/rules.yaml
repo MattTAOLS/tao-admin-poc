@@ -337,3 +337,17 @@ rules:
     params: { sample: 12 }
     on_failure: note
     message: "{agree}/{sampled} re-read values agree; confidence {confidence}"
+
+  # Wave F (tester feedback, docs/feedback/tao-admin-poc-tester-feedback_Brief_v2.md section 8). The extraction reads
+  # every source link back from the page (sources[ptr].verified, meta.source_links); this rule reports the failures.
+  # Review, not block (Matt, 2026-11-27): a wrong link does not make the number wrong.
+  - id: R23
+    layer: reasonableness
+    phase: 1
+    severity: review
+    title: Source links verified
+    fields: [meta:/source_links]
+    fn: source_links_verified
+    params: { max_listed: 20 }
+    on_failure: review
+    message: "{failed} of {checked} source links do not land on their value on the page; first: {first}"
