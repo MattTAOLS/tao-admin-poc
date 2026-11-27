@@ -58,6 +58,9 @@ class Page:
     lines: list[Line] = field(default_factory=list)
     width: float = 0.0
     height: float = 0.0
+    # every glyph as pdfplumber gave it, before any of the cleaning above: verify.py reads source links back
+    # from these, not from the tokens the values were parsed from
+    chars: list[dict] = field(default_factory=list, repr=False)
 
     @property
     def has_text(self) -> bool:
@@ -132,7 +135,10 @@ def read_page(page: "pdfplumber.page.Page", number: int) -> Page:
     words = clean.extract_words(x_tolerance=1.5, y_tolerance=2, keep_blank_chars=False, use_text_flow=False,
                                 extra_attrs=["size"])
     words = _drop_superscripts(words)
-    return Page(number=number, lines=_lines_from_words(words), width=float(page.width), height=float(page.height))
+    raw = [{"text": c["text"], "x0": c["x0"], "x1": c["x1"], "top": c["top"], "bottom": c["bottom"], "size": c.get("size")}
+           for c in page.chars]
+    return Page(number=number, lines=_lines_from_words(words), width=float(page.width), height=float(page.height),
+                chars=raw)
 
 
 def read_pdf(pdf_path: str, pages: list[int] | None = None) -> tuple[list[Page], int]:
