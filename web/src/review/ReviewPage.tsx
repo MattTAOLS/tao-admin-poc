@@ -393,7 +393,7 @@ function withoutFailures(ctx: Finding['context']) {
 /** The failing source links of an R23 finding: which value, the page the link names, the stored value, what the
  * page read back, and the extraction's note. `total` is meta.source_links.failed (the rule lists the first few). */
 export function LinkFailures({ ex, failures, total, onOpen }: { ex?: Extraction; failures: LinkFailure[]; total?: number; onOpen: (t: ViewerTarget) => void }) {
-  const stored = (x: LinkFailure) => (typeof x.value === 'number' ? fmtFor(ex?.deal, x.pointer)(x.value) : text(x.value))
+  const stored = (x: LinkFailure) => (typeof x.stored_value === 'number' ? fmtFor(ex?.deal, x.pointer)(x.stored_value) : text(x.stored_value))
   return (
     <div className="rv-failures rv-scroll" data-testid="link-failures">
       <table className="ds-table ds-table--compact" aria-label="Source links that failed">

@@ -73,7 +73,7 @@ export type Source = {
 /** meta.source_links: the read-back totals the extraction wrote. Shown as they are. */
 export type SourceLinks = { checked: number; verified: number; failed: number; not_verifiable: number; template: number }
 /** One row of an R23 finding's context.failures. */
-export type LinkFailure = { pointer: string; page?: number | null; value?: unknown; read_back?: string | null; note?: string | null }
+export type LinkFailure = { pointer: string; page?: number | null; stored_value?: unknown; read_back?: string | null; note?: string | null }
 
 export type ExtractionMeta = {
   upload_id?: string

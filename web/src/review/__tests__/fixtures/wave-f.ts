@@ -66,7 +66,7 @@ export function r23Finding(ex: Extraction): Finding {
   const links = ex.meta.source_links!
   const get = (ptr: string) => ptr.split('/').slice(1).reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], ex.deal)
   const failures: LinkFailure[] = Object.entries(ex.sources).filter(([, s]) => s.verified === false)
-    .map(([pointer, s]) => ({ pointer, page: s.page, value: get(pointer), read_back: s.read_back ?? null, note: s.verify_note ?? null }))
+    .map(([pointer, s]) => ({ pointer, page: s.page, stored_value: get(pointer), read_back: s.read_back ?? null, note: s.verify_note ?? null }))
   return {
     id: R23_ID, extraction_id: ex.id, rule_id: 'R23', layer: 'reasonableness', severity: 'review', status: 'open', resolution: null,
     message: `${links.failed} of ${links.checked} source links do not land on their value on the page; first: ${failures[0].pointer}`,
