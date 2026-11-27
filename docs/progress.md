@@ -1871,3 +1871,47 @@ From QA's rough edges (`docs/requests.md`, step 14):
 How to run: `cd web && npx tsc --noEmit -p . && npx vitest run src/review src/admin`.
 For QA: the e2e spec needs "Save and close" after "Save for later" in the pop-up, and the queue note no longer
 ends in "…”" for long notes (the cell holds the full text).
+
+## Lead: wave F, tester feedback wave 1, merged on `integration/wave-f` (2026-11-27)
+
+Source: `docs/feedback/tao-admin-poc-tester-feedback_Brief_v2.md` (workstreams W1, W3, W4, W6, W7). Not on `main`.
+
+### Extraction + Rules: source links proved (W1)
+Built: `worker/extract/verify.py` reads every source link back from the page (V-01), holds read values to their
+section's pages (V-02), settles derived values through their inputs (V-03), records the header above each cell
+(V-06, data only) and writes `meta.source_links`. Sources carry kind / derived_from / verified / read_back /
+verify_note; template constants have page null; cells read only as inputs are sources under `/_inputs/`.
+Rules: R23 (`checks.source_links_verified`); `engine.locate_source_page` picks the page of the field holding the
+report value and writes `context.page_from`; the F-PIL page hint is null on other templates; a restatement finding
+names its cell in `context.pointer`.
+Before: 820 failed, 13,892 not verifiable, 2,622 constants on page 1, over 48 PDFs. After: 0 / 0 / 0; deal
+objects unchanged.
+Run: `EXTRACT_SAMPLES_DIR=<samples> [EXTRACT_ALL=1] python -m pytest -q worker/extract/tests/test_source_links.py`;
+`cd rules && python -m pytest -q` (V-05 over samples needs the same env).
+Stubbed: recompute is wired for copies and the TLFC tranche differential only (sums, differences and ratios verify
+through their inputs); `column_header` is recorded, not judged.
+Open: `test_m5_move_trust_printed_change[TLFC_LP-202607]` fails on the base too (the page prints +156).
+
+### UI-Review + Design: source links, viewer, note template (W1 UI, W3, W4)
+Built: Dialog size `xl`; row links count read cells only; a derived value says "computed" and opens its primary
+input; "Link not verified" on a failed link; review header line with source-link totals; R23 card lists failures;
+"Value is on this page, not outlined" under a crop with no box; viewer near full window with "Open page in new tab",
+crop 260 px; "Use template" in the Publish and Correct dialogs (replaces typed text, never prefilled).
+Stubbed: no re-issue template key, so a re-issue offers both templates. Not seen in a browser yet.
+
+### News + UI-Partner: run errors (W6)
+Built: GDELT's plain-text rate notice is treated as a 429; every run error has a `code`; one run at a time across
+workers (`store.claim_run`); the company page prints one sentence per problem with raw messages under Details.
+Stubbed: the limiter is per process; 401/403 from paid sources are coded `other`.
+
+### UI-Admin: upload standing and run errors (W6, W7)
+Built: Upload report shows the last report for the picked deal and suggests the next period (from
+`GET /uploads?deal_slug=`, monthly cadence assumed, sorted in the UI); News runs print one sentence per coded error.
+
+### Lead seams
+`contracts/extraction.schema.json` names the `/_inputs/` source keys. R23 `context.failures[]` rows are
+`{pointer, page, stored_value, read_back, note}`; the review table reads `stored_value`.
+
+Checks on the merge: contracts 42 pass; rules 252; API 533 passed, 9 skipped; worker/validate 40; news 292; web 856
+passed, 17 skipped, tsc clean; extraction with EXTRACT_ALL=1 566 passed, 1 failed (the TLFC LP test named above). Not done: V-10 (e2e for the
+reported cases), demo screenshots, a run against the real API in a browser. Wave 2 (W2, W5) waits on decisions 1 to 3.

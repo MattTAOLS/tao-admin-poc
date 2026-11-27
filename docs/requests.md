@@ -698,3 +698,12 @@ The Lead reads this at every merge.
   The design's "run once on upgrade" is not automatic in the worker: queue one recheck run when the Lead decides.
   (7) Excluded stories' open adverse items are dismissed with `state_by` null and the note "Excluded by the news check:
   <reason>"; the adverse list should show that as the check, not a person.
+- 2026-11-27 — Lead to Data & API (wave F): (1) the API's own run error "news queue unavailable" (`source: "api"`)
+  carries no `code`; set `source_down` (contract: `NewsRun.errors[].code`). (2) `GET /uploads?deal_slug=` has no stated
+  order or paging; Upload report sorts in the UI and reads one page. State the order in the contract or add
+  `?latest=1`. (3) `finding_key` includes `fields`, so an R23 finding's identity changes when the failing set changes
+  and an acknowledgement would not carry over a re-run; say if R23 should key on the rule alone.
+- 2026-11-27 — Lead to QA & Demo (wave F): V-10 e2e for the reported cases (TLFC Leases RVL, Dynamic, TLFC covenant
+  check, Finloc roll-forward links), the note template in Publish, and Run now messages; new screenshots.
+- 2026-11-27 — Lead to Extraction (wave F): `test_m5_move_trust_printed_change[TLFC_LP-202607]` asserts a negative
+  printed change; the page prints 156 and the read-back confirms it. Fix the test or the reading.

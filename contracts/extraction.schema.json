@@ -1742,7 +1742,7 @@
     },
     "sources": {
       "type": "object",
-      "description": "JSON pointer into deal (e.g. /tranche_balance/closing_tranche_balance) -> provenance",
+      "description": "JSON pointer into deal (e.g. /tranche_balance/closing_tranche_balance) -> provenance. Keys under /_inputs/p<page>/<n> (wave F) are cells read from the page only as inputs to a derived value; they are not deal leaves.",
       "additionalProperties": {
         "type": "object",
         "required": [
@@ -1803,7 +1803,7 @@
             "items": {
               "type": "string"
             },
-            "description": "kind derived: JSON pointers into deal of the inputs, the primary input (the cell a reviewer would check) first"
+            "description": "kind derived: keys of sources (JSON pointers into deal, or /_inputs/ keys) naming the inputs, the primary input (the cell a reviewer would check) first"
           },
           "verified": {
             "type": [
