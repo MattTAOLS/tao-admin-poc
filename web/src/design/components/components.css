@@ -227,7 +227,10 @@ a.ds-btn:hover, a.ds-btn:visited { text-decoration: none; }
 .ds-dialog--sm { max-width: 380px; }
 /* xl: near the full window, never past the backdrop's padding. The body takes the height that is left, so a child with
    flex: 1 and min-height: 0 fills it. */
-.ds-dialog--xl { width: min(96vw, 100%); max-width: none; height: min(92vh, 100%); max-height: none; }
+.ds-dialog--xl { width: min(96vw, 100%); max-width: none; height: min(92vh, 100%); max-height: none; min-width: 0; min-height: 0; }
+/* The backdrop's one grid track must not grow to the content's size (a zoomed page image is wider and taller than the
+   window); without this the track grows and the dialog is centred off screen. */
+.ds-backdrop:has(> .ds-dialog--xl) { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .ds-dialog--xl .ds-dialog__body { flex: 1 1 auto; min-height: 0; }
 .ds-dialog:focus { outline: none; }
 .ds-dialog__head { display: flex; align-items: flex-start; gap: 12px; padding: 18px 20px 10px; }
