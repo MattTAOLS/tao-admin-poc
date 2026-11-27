@@ -115,11 +115,14 @@ def locate_source_page(f: dict, rule: dict, extraction: dict):
     sources = extraction.get("sources") or {}
     ptrs = [p for p in list(f.get("targets") or []) + list(f.get("fields") or []) if isinstance(p, str) and p.startswith("/")]
     rv = f.get("report_value")
-    if rv is not None:
-        leaves = []
-        for p in ptrs:
-            for q in [p] + [k for k in sources if k.startswith(p + "/")]:
-                if q not in leaves and _src_page(sources, q) and _same_value(_deal_value(extraction, q), rv): leaves.append(q)
+    if rv is not None and not isinstance(rv, bool):
+        holds = lambda q: _src_page(sources, q) and _same_value(_deal_value(extraction, q), rv)
+        # a target / field that is the cell itself; then, for a row or a table, a leaf under it (not for a zero:
+        # too many cells of a table print one)
+        leaves = [p for p in ptrs if holds(p)]
+        if not leaves and rv != 0:
+            for p in ptrs:
+                leaves += [k for k in sources if k.startswith(p + "/") and k not in leaves and holds(k)]
         boxed = [q for q in leaves if sources[q].get("bbox")]
         if boxed or leaves: return _src_page(sources, (boxed or leaves)[0]), "leaf"
     for step, fn in (("leaf", lambda p: _src_page(sources, p)), ("majority", lambda p: _majority_page(sources, p)), ("section", lambda p: _section_page(p, extraction))):

@@ -552,16 +552,16 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
             out.append(finding(rule, _uid(ex), our_value=pcc, report_value=oc, difference=oc - pcc, tolerance=tol["count"], unit="count", fields=["/contracts/opening", "prior:/contracts/closing"], context=c))
     # restatements: months both reports print
     prior_ph = {period_key(r.get("collection_period") or r.get("period")): r for r in p.get("period_history") or []}
-    for r in d.get("period_history") or []:
+    for n, r in enumerate(d.get("period_history") or []):
         k = period_key(r.get("collection_period") or r.get("period")); pr = prior_ph.get(k)
         if not pr or k == period_key(d.get("collection_period")): continue
         for f in _PH_FIELDS:
             a, b = r.get(f), pr.get(f)
             t = tol["count"] if "contracts" in f else tol["currency"]
             if _num(a) and _num(b) and not near(a, b, t):
-                out.append(_restatement(rule, ex, k, f"period_history.{f}", b, a, t, "count" if "contracts" in f else "currency", p))
+                out.append(_restatement(rule, ex, k, f"period_history.{f}", b, a, t, "count" if "contracts" in f else "currency", p, f"/period_history/{n}/{f}"))
     prior_rh = {period_key(r.get("month")): r for r in p.get("ratio_history") or []}
-    for r in d.get("ratio_history") or []:
+    for n, r in enumerate(d.get("ratio_history") or []):
         k = period_key(r.get("month")); pr = prior_rh.get(k)
         if not pr: continue
         for f, a in r.items():
@@ -569,11 +569,12 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
             if f == "month" or not (_num(a) and _num(b)): continue
             unit = "currency" if f == "total_equity" else ("percent_points" if f.endswith("_pct") else "ratio")
             t = tol[unit]
-            if not near(a, b, t): out.append(_restatement(rule, ex, k, f"ratio_history.{f}", b, a, t, unit, p))
+            if not near(a, b, t): out.append(_restatement(rule, ex, k, f"ratio_history.{f}", b, a, t, unit, p, f"/ratio_history/{n}/{f}"))
     return out
 
-def _restatement(rule, ex, month, field, prior_value, value, t, unit, prior):
-    return finding(rule, _uid(ex), our_value=prior_value, report_value=value, difference=_r(value - prior_value, 6), tolerance=t, unit=unit, fields=["/period_history", "/ratio_history", "prior:/period_history"],
+def _restatement(rule, ex, month, field, prior_value, value, t, unit, prior, pointer):
+    """`pointer`: the restated cell itself, first in `fields`, so the finding's page and outline are that cell's (wave F)."""
+    return finding(rule, _uid(ex), our_value=prior_value, report_value=value, difference=_r(value - prior_value, 6), tolerance=t, unit=unit, fields=[pointer, "/period_history", "/ratio_history", "prior:/period_history"],
                    context={"month": month, "field": field, "prior_value": prior_value, "value": value, "prior_period": prior.get("collection_period"), "restatement": True},
                    message="Restatement: {field} for {month} was {prior_value} in the published {prior_period} report; this report says {value}")
 
