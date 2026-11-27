@@ -101,15 +101,31 @@ export function dealOptions(deals: Deal[], programs: Program[]): { group: string
 
 /** Where one deal stands (Upload report, W7), read from the deal's rows of GET /uploads; nothing is recomputed.
  * lastPublished: the published upload with the latest collection period (a replaced publication loses to its
- * re-issue). latest: the newest upload by uploaded_at, whatever its status. */
-export function dealStanding(uploads: Upload[], deal: string): { lastPublished?: Upload; latest?: Upload } {
+ * re-issue). newestPeriod: the upload with the latest collection period, whatever its status and whenever it was
+ * uploaded (an older month uploaded last does not count as newest); of two for one period, the later upload. */
+export function dealStanding(uploads: Upload[], deal: string): { lastPublished?: Upload; newestPeriod?: Upload } {
   const own = uploads.filter(u => u.deal_slug === deal)
   const lastPublished = own.filter(u => u.status === 'published').sort((a, b) =>
     b.collection_period.localeCompare(a.collection_period)
     || Number(!!a.replaced_by_upload_id) - Number(!!b.replaced_by_upload_id)
     || (b.published_at ?? '').localeCompare(a.published_at ?? ''))[0]
-  const latest = own.slice().sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at))[0]
-  return { lastPublished, latest }
+  const newestPeriod = own.slice().sort((a, b) => b.collection_period.localeCompare(a.collection_period) || b.uploaded_at.localeCompare(a.uploaded_at))[0]
+  return { lastPublished, newestPeriod }
+}
+
+/** An upload that holds its month: anything not rejected and not failed in extraction. */
+export const holdsPeriod = (u: Pick<Upload, 'status'>) => u.status !== 'rejected' && u.status !== 'extraction_failed'
+/** The period Upload report fills in: the first month after the last published period that no upload holds.
+ * `skipped` are the months passed over because an upload already holds them (waiting in the queue, usually).
+ * Nothing published: no suggestion. */
+export function suggestPeriod(uploads: Upload[], deal: string): { period: string; skipped: string[] } {
+  const { lastPublished } = dealStanding(uploads, deal)
+  if (!lastPublished) return { period: '', skipped: [] }
+  const held = new Set(uploads.filter(u => u.deal_slug === deal && holdsPeriod(u)).map(u => u.collection_period))
+  const skipped: string[] = []
+  let period = addMonths(lastPublished.collection_period, 1)
+  while (held.has(period)) { skipped.push(period); period = addMonths(period, 1) }
+  return { period, skipped }
 }
 
 export const totalFindings = (c?: FindingCounts) => (c?.block ?? 0) + (c?.review ?? 0) + (c?.note ?? 0)
