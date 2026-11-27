@@ -303,8 +303,13 @@ def insert_schedule_run(conn, now, day_start, day_end):
 
 
 def claim_run(conn, run_id, now):
-    """queued -> running. False when someone else already moved it."""
-    res = conn.execute(update(news_run).where(news_run.c.id == run_id, news_run.c.status == "queued")
+    """queued -> running, in one statement, and only while no other run is running: one run at a time on a host, also
+    when two workers share the database (the request limiters are per process, so two runs side by side would both
+    ask GDELT from the same address). False when someone else already moved it, or another run is running: then the
+    row stays queued and the next pass takes it. A dead worker's run stops blocking after main.STALE_AFTER."""
+    other = news_run.alias("other_run")
+    busy = select(other.c.id).where(other.c.status == "running", other.c.id != run_id).exists()
+    res = conn.execute(update(news_run).where(news_run.c.id == run_id, news_run.c.status == "queued", ~busy)
                        .values(status="running", started_at=now, heartbeat_at=now))
     return res.rowcount == 1
 
@@ -348,7 +353,7 @@ def fail_stale_running(conn, now, older_than):
     for rid in ids:
         res = conn.execute(update(news_run).where(news_run.c.id == rid, stale).values(
             status="failed", finished_at=now,
-            errors=[{"company_slug": None, "source": "worker", "message": STOPPED}]))
+            errors=[{"company_slug": None, "source": "worker", "message": STOPPED, "code": "other"}]))
         if res.rowcount == 1:
             failed.append(rid)
     return failed

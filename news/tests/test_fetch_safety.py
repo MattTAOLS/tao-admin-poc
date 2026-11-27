@@ -191,7 +191,10 @@ def test_a_refused_page_is_only_an_unreadable_page_the_story_keeps_its_snippet(e
                                         description="TLFC snippet from the search result")]})
     r = run(eng, [src], checker=check.FixtureChecker(),
             pages=lambda url, now: pages.read(url, now, guard=servers.guard))
-    assert r["status"] == "ok" and r["errors"] == []
+    # Not a failure: the run stays ok, with one page_unreadable note because the date could not be confirmed (wave F).
+    assert r["status"] == "ok"
+    [e] = r["errors"]
+    assert (e["code"], e["company_slug"], e["source"]) == ("page_unreadable", "tlfc", "gdelt")
     [row] = items(eng)
     assert row["description"] == "TLFC snippet from the search result" and row["date_status"] == "source_only"
     assert servers.internal_hits == 0

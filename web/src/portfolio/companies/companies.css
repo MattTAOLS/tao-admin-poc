@@ -162,4 +162,12 @@ details.co-check summary:focus-visible { outline: none; box-shadow: var(--focus)
 .co-item.is-excluded .co-item__title { color: var(--muted); font-weight: 400; }
 .co-item.is-excluded .co-item__when, .co-item.is-excluded .co-item__meta { opacity: .75; }
 .co-newsopt { display: inline-flex; align-items: center; gap: 6px; }
+/* Wave F: the Run now result. What was found, then one plain sentence per problem, raw messages under Details. */
+.co-run { display: grid; gap: 6px; }
+.co-run__problems { margin: 0; padding-left: 18px; font-size: var(--fs-small); color: var(--text); }
+.co-run__problems li + li { margin-top: 2px; }
+.co-run__details { font-size: var(--fs-small); color: var(--muted); }
+.co-run__details summary { display: inline-block; cursor: pointer; color: var(--purple); font-weight: 600; }
+.co-run__details summary:focus-visible { outline: none; box-shadow: var(--focus); border-radius: var(--r-control); }
+.co-run__details ul { margin: 4px 0 0; padding-left: 18px; font-family: var(--mono); overflow-wrap: anywhere; }
 .co-langs { display: flex; gap: 16px; }

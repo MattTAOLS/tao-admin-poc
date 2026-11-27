@@ -235,7 +235,8 @@ def test_paid_sources_are_built_and_dow_jones_is_listed_not_run():
         {"provider": "brave", "config": {"news": True, "web": True}, "secrets": {"api_key": "k456"}},
         {"provider": "dow_jones", "config": {}, "secrets": {}}])
     assert [s.name for s in srcs] == ["google_news", "event_registry", "brave_news", "brave_web"]
-    assert errors == [{"company_slug": None, "source": "dow_jones", "message": "Needs the client's API documentation"}]
+    assert errors == [{"company_slug": None, "source": "dow_jones", "message": "Needs the client's API documentation",
+                       "code": "no_credentials"}]
     srcs, _ = sources.for_run(["google_news"], {"NEWS_SOURCE": "fixture"},
                               [{"provider": "event_registry", "config": {}, "secrets": {"api_key": "k"}}])
     assert [s.name for s in srcs] == ["fixture"]

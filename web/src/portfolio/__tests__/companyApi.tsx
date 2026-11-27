@@ -23,9 +23,15 @@ export const state = {
   following: [] as string[],
   /** Run now on a company profile: 'ok' answers a finished run, 'active' answers 409 run_active. */
   run: 'ok' as 'ok' | 'active',
+  /** Fields laid over the finished run that Run now answers (status, errors, stats), for the partial and failed cases. */
+  runResult: {} as Record<string, unknown>,
+  /** How many times GET /news/runs still answers `running` before the finished run (the in-progress line). */
+  runPolls: 0,
   /** Deals with no published report yet (CompanyDealRef.latest_period and worst_status null). */
   unpublished: [] as string[],
 }
+
+let lastRun: Record<string, unknown> | null = null
 
 function respond(status: number, body?: unknown) {
   return Promise.resolve(new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }))
@@ -100,9 +106,16 @@ export function fakeFetch(input: RequestInfo | URL, init?: RequestInit) {
   if (path === '/news/runs' && method === 'POST') {
     if (role !== 'tao_admin') return respond(403, { code: 'admin_only', message: 'TAO Admin only' })
     if (state.run === 'active') return respond(409, { code: 'run_active', message: 'a news run is already running' })
-    return respond(202, { id: 'r0000000-0000-4000-8000-000000000001', trigger: 'manual', status: 'ok', company_slug: url.searchParams.get('company_slug'),
+    const done = { id: 'r0000000-0000-4000-8000-000000000001', trigger: 'manual', status: 'ok', company_slug: url.searchParams.get('company_slug'),
       queued_at: '2026-11-10T15:00:00Z', started_at: '2026-11-10T15:00:01Z', finished_at: '2026-11-10T15:00:20Z', companies: 1, items_added: 2, adverse_added: 0,
-      errors: [], stats: { candidates: 9, kept: 2, excluded: 3, pending: 0 } })
+      errors: [], stats: { candidates: 9, kept: 2, excluded: 3, pending: 0 }, ...state.runResult }
+    lastRun = done
+    return respond(202, state.runPolls > 0 ? { ...done, status: 'queued', finished_at: null, errors: [], stats: {} } : done)
+  }
+  if (path === '/news/runs' && method === 'GET') {
+    if (!lastRun) return respond(200, [])
+    if (state.runPolls > 0) { state.runPolls -= 1; return respond(200, [{ ...lastRun, status: 'running', finished_at: null, errors: [], stats: {} }]) }
+    return respond(200, [lastRun])
   }
   if ((m = path.match(/^\/company-contacts\/([^/]+)$/))) return method === 'DELETE' ? respond(204) : respond(200, { id: m[1], ...body })
   if ((m = path.match(/^\/companies\/([^/]+)$/))) {
@@ -120,7 +133,7 @@ export function fakeFetch(input: RequestInfo | URL, init?: RequestInit) {
 }
 
 export function setup() {
-  state.calls = []; state.shared = ['f-pil-2-0', 'move-trust']; state.partnerFeature = true; state.following = []; state.run = 'ok'; state.unpublished = []
+  state.calls = []; state.shared = ['f-pil-2-0', 'move-trust']; state.partnerFeature = true; state.following = []; state.run = 'ok'; state.unpublished = []; state.runResult = {}; state.runPolls = 0; lastRun = null
   localStorage.clear(); sessionStore.reset()
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
 }

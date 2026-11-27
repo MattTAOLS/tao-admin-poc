@@ -146,7 +146,7 @@ def test_per_source_errors_are_listed(eng):
     run = rows(eng, store.news_run, id=rid)[0]
     assert run["status"] == "partial"
     assert {e["source"] for e in run["errors"]} == {"gdelt"} and len(run["errors"]) == 10
-    assert set(run["errors"][0]) == {"company_slug", "source", "message"}
+    assert set(run["errors"][0]) == {"company_slug", "source", "message", "code"}
 
 
 def test_disabled_fetches_nothing_and_fails_a_queued_run(eng):

@@ -85,7 +85,8 @@ class Worker:
     def _fail(self, run_id, message):
         with self.eng.begin() as conn:
             store.finish_run(conn, run_id, "failed", self.now(), 0, 0, 0,
-                             [{"company_slug": None, "source": "worker", "message": str(message)[:500]}])
+                             [{"company_slug": None, "source": "worker", "message": str(message)[:500],
+                               "code": "other"}])
 
     def _run(self, run_id, cfg):
         with self.eng.begin() as conn:
