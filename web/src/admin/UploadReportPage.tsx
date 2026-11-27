@@ -6,7 +6,7 @@ import {
 import { usePageHeader } from '@/shell/header'
 import { adminApi, IN_FLIGHT, type ApiError, type Upload } from './data'
 import { useResource } from './hooks'
-import { FindingCountsText, LoadError, TextLink, addMonths, dealOptions, errorText, formatDateTime, periodHistoryHref, reportingLag, reviewHref, totalFindings } from './ui'
+import { FindingCountsText, LoadError, TextLink, addMonths, dealOptions, dealStanding, errorText, formatDateTime, periodHistoryHref, reportingLag, reviewHref, totalFindings } from './ui'
 
 export const POLL_MS = 2000
 const DROP_TEXT = 'Drop the settlement report PDF here, or click to choose'
@@ -43,6 +43,22 @@ export default function UploadReportPage() {
   )
   const publishedUpload = (published.data ?? []).find(u => u.deal_slug === deal && u.collection_period === period && u.status === 'published')
   useEffect(() => { setReissue(false); setConflict(false) }, [deal, period])
+  // Where the chosen deal stands: every upload of the deal, from the same list route Upload history reads.
+  // The deal travels with the rows, so rows of the previously chosen deal are never shown for the new one.
+  const dealUploads = useResource(
+    () => (deal ? adminApi.uploads({ deal_slug: deal }).then(uploads => ({ deal, uploads })) : Promise.resolve({ deal, uploads: [] as Upload[] })),
+    [deal],
+  )
+  const standingReady = !!deal && !dealUploads.loading && !dealUploads.error && dealUploads.data?.deal === deal
+  const standing = standingReady ? dealStanding(dealUploads.data!.uploads, deal) : undefined
+  const suggested = standing?.lastPublished ? addMonths(standing.lastPublished.collection_period, 1) : ''
+  /** True once the user has typed a period themselves; the default never overwrites it. */
+  const periodTyped = useRef(false)
+  const [periodSuggested, setPeriodSuggested] = useState(false)
+  useEffect(() => {
+    if (!standingReady || periodTyped.current) return
+    setPeriod(suggested); setPeriodSuggested(!!suggested)
+  }, [standingReady, deal, suggested])
 
   if (master.error) return <LoadError error={master.error} onRetry={master.reload} />
   if (master.loading && !master.data) return <Card title="Report details"><SkeletonBlock lines={4} /><span className="ds-visually-hidden">Loading deals</span></Card>
@@ -69,7 +85,7 @@ export default function UploadReportPage() {
     } finally { setBusy(false) }
   }
   const submit = (e: FormEvent) => { e.preventDefault(); send(reissue) }
-  const reset = () => { setUpload(undefined); setFile(null); setSubmitError(undefined); setFileError(undefined); setReissue(false); setConflict(false) }
+  const reset = () => { dealUploads.reload(); setUpload(undefined); setFile(null); setSubmitError(undefined); setFileError(undefined); setReissue(false); setConflict(false) }
   const publishedOn = publishedUpload?.published_at ? ` (on ${formatDateTime(publishedUpload.published_at)})` : ''
 
   if (upload) return <UploadProgress initial={upload} dealName={dealName(upload.deal_slug)} onAnother={reset} replaced={publishedUpload}
@@ -85,9 +101,24 @@ export default function UploadReportPage() {
           <Field label="Collection period" required error={periodError}
             hint="Settlement month on the report cover, e.g. 2026-08 for a report settled 7 Aug 2026.">
             <Input type="text" inputMode="numeric" autoComplete="off" maxLength={7} value={period} placeholder="YYYY-MM" pattern="\d{4}-\d{2}"
-              onChange={e => setPeriod(e.target.value)} onBlur={() => setPeriodTouched(true)} />
+              onChange={e => { periodTyped.current = e.target.value !== ''; setPeriodSuggested(false); setPeriod(e.target.value) }} onBlur={() => setPeriodTouched(true)} />
           </Field>
         </div>
+        {deal && (
+          <div className="adm-standing" role="status" aria-label="Where this deal stands">
+            {dealUploads.error ? <span className="adm-muted">The uploads for this deal could not be loaded, so the last published period is not shown.</span>
+              : !standing ? <span className="adm-muted">Loading the uploads for this deal…</span>
+              : <>
+                <p>{standing.lastPublished
+                  ? <>Last published: {formatPeriod(standing.lastPublished.collection_period)}{standing.lastPublished.published_at ? `, on ${formatDateTime(standing.lastPublished.published_at)}` : ''}.</>
+                  : 'Nothing published yet.'}</p>
+                <p>{standing.latest
+                  ? <>Latest upload: {formatPeriod(standing.latest.collection_period)}, <UploadStatusPill status={standing.latest.status} size="sm" /></>
+                  : 'No uploads yet.'}</p>
+                {periodSuggested && period === suggested && <p className="adm-muted">The collection period is set to {formatPeriod(suggested)}, the month after the last published period. Change it if this report is for another month.</p>}
+              </>}
+          </div>
+        )}
       </Card>
       <Card title="2. Settlement report" subtitle={ready ? `${dealName(deal)} · ${formatPeriod(period)}` : 'Choose the deal and collection period first.'}>
         <div className="adm-stack">

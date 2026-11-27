@@ -99,6 +99,19 @@ export function dealOptions(deals: Deal[], programs: Program[]): { group: string
     .map(([slug, ds]) => ({ group: name(slug), options: ds.slice().sort((a, b) => a.name.localeCompare(b.name)).map(d => ({ value: d.slug, label: d.name })) }))
 }
 
+/** Where one deal stands (Upload report, W7), read from the deal's rows of GET /uploads; nothing is recomputed.
+ * lastPublished: the published upload with the latest collection period (a replaced publication loses to its
+ * re-issue). latest: the newest upload by uploaded_at, whatever its status. */
+export function dealStanding(uploads: Upload[], deal: string): { lastPublished?: Upload; latest?: Upload } {
+  const own = uploads.filter(u => u.deal_slug === deal)
+  const lastPublished = own.filter(u => u.status === 'published').sort((a, b) =>
+    b.collection_period.localeCompare(a.collection_period)
+    || Number(!!a.replaced_by_upload_id) - Number(!!b.replaced_by_upload_id)
+    || (b.published_at ?? '').localeCompare(a.published_at ?? ''))[0]
+  const latest = own.slice().sort((a, b) => b.uploaded_at.localeCompare(a.uploaded_at))[0]
+  return { lastPublished, latest }
+}
+
 export const totalFindings = (c?: FindingCounts) => (c?.block ?? 0) + (c?.review ?? 0) + (c?.note ?? 0)
 
 /** "2 block · 1 review · 0 note" with numbers; words carry the meaning, not colour. */
