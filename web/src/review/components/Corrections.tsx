@@ -1,6 +1,6 @@
 /** D1 c: correcting a published report without a new PDF (decision B1: a correction that raises a block finding waits in
  * the Approval queue), the correction review view, and the published report's version and corrections. */
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Button, Card, DataTable, Dialog, Field, FindingCard, Input, SeverityPill, SkeletonBlock, StatePanel, StatusPill, Textarea, formatPeriod, useToast, type Column, type Tone,
@@ -8,7 +8,7 @@ import {
 import { access, errorText, reviewApi } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
 import { ruleTitle } from '../lib/rules'
-import { formatDateTime, formatMessage } from '../lib/format'
+import { formatDateTime, formatMessage, reviewerContext } from '../lib/format'
 import { findingBoxes, focusBox, getPointer } from '../lib/provenance'
 import { plannedCorrections } from '../lib/corrections'
 import {
@@ -16,7 +16,9 @@ import {
   searchCandidates, valueKind,
 } from '../lib/edits'
 import type { Correction, CorrectionStatus, Extraction, Finding, Upload, ValueEdit } from '../lib/types'
-import { PageCrop, type ViewerTarget } from './PageImage'
+import { PageCrop, PageViewer, type ViewerTarget } from './PageImage'
+import { EditProvider, type EditTarget } from './EditValue'
+import { ExtractedValues } from './ExtractedValues'
 import { NOTE_HINT, UseTemplate } from './NoteTemplate'
 import { covenantSummaryText } from '../lib/noteTemplates'
 
@@ -44,7 +46,10 @@ function publishedValue(ex: Extraction, findings: Finding[], edits: ValueEdit[],
 type Row = { pointer: string; input: string }
 
 /** "Correct a value…": one or more values with new values, a reason (10+ characters) and an optional note to partners.
- * The result says whether it was published as the next version or is waiting in the approval queue. */
+ * The result says whether it was published as the next version or is waiting in the approval queue.
+ * Opened from the Reports library (no `data`), the dialog also shows the published report's Extracted values with
+ * Correct… on each number (W5): a value is picked where the reviewer sees it, and the search field filters that view.
+ * A value picked there and a value picked from the search list go through the same rows and the same request. */
 export function CorrectionDialog({ upload, open, title, initialPointer, onClose, onDone, data, names }: {
   upload: Upload; open: boolean; title: string; initialPointer?: string | null
   /** Names for the note template's {deal_name} and {program_name}; a field without a value stays in braces. */
@@ -60,8 +65,12 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   const cL = useLoad(() => reviewApi.uploadCorrections(upload.id).catch(() => [] as Correction[]), [upload.id, open], own)
   const ex = data ? data.ex : exL.data
   const findings = (data ? data.findings : fL.data) ?? []
-  const edits = (data ? data.edits : eL.data) ?? []
-  const corrections = (data ? data.corrections : cL.data) ?? []
+  const editsRaw = data ? data.edits : eL.data
+  const correctionsRaw = data ? data.corrections : cL.data
+  const edits = editsRaw ?? []
+  const corrections = correctionsRaw ?? []
+  /** The Review page is itself the place to pick a value, so the panel is for the dialog that loads its own data. */
+  const onPage = !data
 
   const [rows, setRows] = useState<Row[]>([])
   const [q, setQ] = useState('')
@@ -77,6 +86,25 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   }, [open, initialPointer])
 
   const candidates = useMemo(() => numericCandidates(ex), [ex])
+  const [viewer, setViewer] = useState<ViewerTarget | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
+  const tableRef = useRef<HTMLDivElement>(null)
+  const states = useMemo(() => editsByPointer(ex, editsRaw, correctionsRaw), [ex, editsRaw, correctionsRaw])
+  // Correct… on a value in the panel: the value joins the rows (once) and its New value field takes the focus.
+  const pick = useCallback((t: EditTarget) => {
+    setRows(rs => (rs.some(r => r.pointer === t.pointer) ? rs : [...rs, { pointer: t.pointer, input: '' }]))
+    setPicked(t.pointer)
+  }, [])
+  const editCtx = useMemo(() => ({ mode: 'correct' as const, states, onEdit: pick }), [states, pick])
+  // The search field as a filter: the panel keeps the values the search matches (all of them, not the first twelve).
+  const only = useMemo(() => (q.trim() ? new Set(searchCandidates(candidates, q, Infinity).map(c => c.pointer)) : null), [candidates, q])
+  useEffect(() => {
+    if (!picked) return
+    const row = [...(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-pointer]') ?? [])].find(r => r.dataset.pointer === picked)
+    row?.querySelector('input')?.focus()
+    setPicked(null)
+  }, [picked, rows])
+  useEffect(() => { if (!open) setViewer(null) }, [open])
   if (!open) return null
   const version = (upload.published_version ?? 1)
   const pending = upload.pending_correction_id
@@ -130,7 +158,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   }
 
   return (
-    <Dialog open onClose={onClose} dismissable={!busy} size="lg" title="Correct a published value"
+    <>
+    <Dialog open onClose={onClose} dismissable={!busy} size={onPage ? 'xl' : 'lg'} title="Correct a published value"
       description={`${title} · published version ${version}. A correction creates version ${version + 1} and re-publishes the deal.`}
       footer={<><Button onClick={onClose} disabled={busy}>Cancel</Button>
         <Button variant="primary" loading={busy} disabled={!canSubmit} onClick={submit}>Correct and re-publish</Button></>}>
@@ -139,7 +168,7 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
           Approve or reject it first. <Link to={correctionPath(upload.id, pending)} onClick={onClose}>Open it</Link></p>}
         {!ex ? (exL.error ? <div className="rv-dialog-error" role="alert">{errorText(exL.error)}</div> : <div aria-busy="true"><SkeletonBlock lines={3} /></div>) : <>
           {parsed.length > 0 && (
-            <div className="rv-scroll">
+            <div className="rv-scroll" ref={tableRef}>
               <table className="ds-table ds-table--compact" aria-label="Values to correct">
                 <thead><tr><th scope="col">Value</th><th scope="col" className="ds-num">Published</th><th scope="col">New value</th><th scope="col">Change</th><th scope="col"><span className="ds-visually-hidden">Remove</span></th></tr></thead>
                 <tbody>
@@ -148,7 +177,7 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
                     const label = labelFor(ex, p.pointer)
                     const page = ex.sources?.[p.pointer]?.page
                     return (
-                      <tr key={p.pointer}>
+                      <tr key={p.pointer} data-pointer={p.pointer}>
                         <td>{label}{page != null && <span className="rv-sub">page {page}</span>}</td>
                         <td className="ds-num">{fmt(p.cur)}</td>
                         <td><Input numeric value={p.input} onChange={e => set(p.pointer, e.target.value)} aria-label={`New value for ${label}`} title={KIND_HINT[p.kind]} autoComplete="off" /></td>
@@ -162,7 +191,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
               </table>
             </div>
           )}
-          <Field label={parsed.length ? 'Add another value' : 'Value'} required={parsed.length === 0} hint="Any number the extraction read. Search by name, or by page (p. 13).">
+          <Field label={parsed.length ? 'Add another value' : 'Value'} required={parsed.length === 0} hint={onPage ? 'Any number the extraction read. Search by name, or by page (p. 13). The search also filters the report below, where Correct… on a number picks it.'
+            : 'Any number the extraction read. Search by name, or by page (p. 13).'}>
             <Input type="search" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" />
           </Field>
           {hits.length > 0 && (
@@ -172,7 +202,13 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
               </button></li>)}
             </ul>
           )}
-          {q.trim() && hits.length === 0 && <p className="rv-hint">No value matches.</p>}
+          {q.trim() && hits.length === 0 && <p className="rv-hint">{only && only.size > 0 ? 'Every matching value is already picked.' : 'No value matches.'}</p>}
+          {onPage && <>
+            <p className="rv-hint" role="status" data-testid="picked-count">{parsed.length === 0 ? 'No value picked yet.' : `${plural(parsed.length, 'value')} picked. Give each a new value in the table above.`}</p>
+            <div className="rv-pickpanel" data-testid="pick-panel">
+              <EditProvider value={editCtx}><ExtractedValues ex={ex} onOpen={setViewer} only={only} /></EditProvider>
+            </div>
+          </>}
         </>}
         <Field label="Reason" required hint="Goes in the Reports audit log and in the new version's change list. Partners do not see this text."
           error={touched && !reasonOk ? `Give a reason of at least ${MIN_EDIT_REASON} characters (${reason.trim().length} so far).` : undefined}>
@@ -201,6 +237,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
         {err && <div className="rv-dialog-error" role="alert">{err}</div>}
       </div>
     </Dialog>
+    {onPage && <PageViewer uploadId={upload.id} target={viewer} pageCount={upload.page_count} onClose={() => setViewer(null)} />}
+    </>
   )
 }
 
@@ -260,7 +298,7 @@ export function CorrectionReview({ correctionId, uploadId, ex, title, onOpen, on
         <EditsTable ex={ex} edits={k.edits} caption="Values this correction changes" />
         <h3 className="rv-section__title">Rules re-run on version {k.version} <span className="rv-muted">· {open.length} open</span></h3>
         {findings.length === 0 ? <p className="rv-allclear">No findings on the corrected values.</p> : findings.map(f => (
-          <FindingCard key={f.id} finding={{ ...f, message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
+          <FindingCard key={f.id} finding={{ ...f, context: reviewerContext(f.context), message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
             crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, f.fields, f.source_page)} focus={focusBox(ex, f.fields, f.source_page, f.report_value)}
               onZoom={() => onOpen({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })} /> : undefined}
             actions={admin && waiting && f.status === 'open' && f.severity === 'block' ? <>
