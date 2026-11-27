@@ -212,7 +212,7 @@ def test_three_consecutive_429_requests_skip_gdelt_for_the_run(eng, monkeypatch)
     msgs = [e["message"] for e in run["errors"]]
     assert msgs.count(gdelt.SKIP_MESSAGE) == 1
     skip = [e for e in run["errors"] if e["message"] == gdelt.SKIP_MESSAGE][0]
-    assert skip == {"company_slug": None, "source": "gdelt", "message": gdelt.SKIP_MESSAGE}
+    assert skip == {"company_slug": None, "source": "gdelt", "message": gdelt.SKIP_MESSAGE, "code": "rate_limited"}
     per_company = [e for e in run["errors"] if e["company_slug"]]
     assert [e["company_slug"] for e in per_company] == ["essex-lease-financial-corp"] * 3
     assert run["status"] == "partial"                            # dynamic-capital succeeded

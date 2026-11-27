@@ -501,7 +501,10 @@ def test_two_workers_that_both_see_the_schedule_due_start_one_run(eng, monkeypat
 def running(eng, clock, **values):
     with eng.begin() as c:
         rid = store.insert_run(c, "manual", clock())
-        assert store.claim_run(c, rid, clock())
+        # What a claim writes. Written directly because some tests here need several running rows at once, which
+        # claim_run refuses since wave F (one run at a time).
+        c.execute(update(store.news_run).where(store.news_run.c.id == rid).values(
+            status="running", started_at=clock(), heartbeat_at=clock()))
         if values:
             c.execute(update(store.news_run).where(store.news_run.c.id == rid).values(**values))
     return rid
@@ -547,7 +550,7 @@ def test_a_run_whose_heartbeat_is_11_minutes_old_is_failed_at_start_up_and_on_a_
         row = status(eng, dead)
         assert row["status"] == "failed" and row["finished_at"] is not None
         assert row["errors"] == [{"company_slug": None, "source": "worker",
-                                  "message": "The news worker stopped during this run."}]
+                                  "message": "The news worker stopped during this run.", "code": "other"}]
     assert main.STALE_AFTER == dt.timedelta(minutes=10)
 
 
