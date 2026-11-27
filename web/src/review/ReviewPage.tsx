@@ -9,7 +9,7 @@ import { useLoad } from './lib/useLoad'
 import { useMasterNames } from './lib/master'
 import { ruleTitle } from './lib/rules'
 import { findingBoxes, focusBox, getPointer } from './lib/provenance'
-import { formatDateTime, formatMessage, pct, text } from './lib/format'
+import { formatDateTime, formatMessage, pct, reviewerContext, text } from './lib/format'
 import type { AppUser, Correction, Extraction, Finding, LinkFailure, OverrideChoice, SourceLinks, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult } from './lib/types'
 import { PageCrop, PageViewer, type ViewerTarget } from './components/PageImage'
 import { ExtractedValues } from './components/ExtractedValues'
@@ -303,7 +303,8 @@ function Review({ uploadId }: { uploadId: string }) {
                 const boxes = findingBoxes(ex, f.fields, f.source_page)
                 // R23 lists its failures as a table (below the message), not as raw JSON in the context list.
                 const failures = f.rule_id === LINKS_RULE ? linkFailures(f) : null
-                const shown = failures ? { ...f, context: withoutFailures(f.context) } : f
+                // Internal context keys (page_from, pointer) are not listed on the card.
+                const shown = { ...f, context: reviewerContext(failures ? withoutFailures(f.context) : f.context) }
                 return (
                   <FindingCard key={f.id} finding={{ ...shown, message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
                     actions={failures && failures.length > 0
