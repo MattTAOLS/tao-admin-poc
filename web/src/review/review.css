@@ -152,6 +152,12 @@
 .rv-ev__btn:hover { background: var(--lav); }
 .rv-ev__btn:focus-visible { box-shadow: var(--focus); outline: none; }
 @media (hover: none) { .rv-ev__btn { opacity: 1; } }
+/* T-05: in a table the control sits before the number, so every number ends flush right under its right-aligned
+   header whether or not the row shows Edit. */
+.ds-table td .rv-ev > .rv-ev__ctl { order: -1; }
+.rv-tablenote { margin-top: 6px; }
+/* W5: the published report's Extracted values inside Correct a value. */
+.rv-pickpanel { max-height: 52vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--r-control); }
 .rv-ev__marker { position: relative; display: inline-flex; border-radius: var(--r-chip); }
 .rv-ev__marker:focus-visible { box-shadow: var(--focus); outline: none; }
 .rv-ev__tip { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; width: max-content; max-width: 280px; white-space: normal; text-align: left;

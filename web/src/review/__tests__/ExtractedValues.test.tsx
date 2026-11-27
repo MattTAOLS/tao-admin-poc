@@ -10,8 +10,11 @@ import userEvent from '@testing-library/user-event'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import './helpers'
-import { formatCurrency, formatPercent } from '@/design/components'
-import { ExtractedValues } from '../components/ExtractedValues'
+import { formatCurrency, formatPercent, formatPeriod } from '@/design/components'
+import { ExtractedValues, OPENING_IS_PRIOR_CLOSING } from '../components/ExtractedValues'
+import { LABELS, labelsFor } from '../lib/labels'
+import type { EditState } from '../lib/edits'
+import { count, money } from '../lib/format'
 import { EditProvider, type EditMode, type EditTarget } from '../components/EditValue'
 import { CommentsProvider } from '../components/Comments'
 import type { Extraction, ThreadAnchor } from '../lib/types'
@@ -33,10 +36,10 @@ function moveExtraction(file: string, sources: Extraction['sources'] = {}): Extr
   }
 }
 
-function show(ex: Extraction, mode: EditMode = 'read') {
+function show(ex: Extraction, mode: EditMode = 'read', states: Map<string, EditState> = new Map()) {
   const onOpen = vi.fn(), onEdit = vi.fn<(t: EditTarget) => void>(), open = vi.fn<(a: ThreadAnchor) => void>()
   render(
-    <EditProvider value={{ mode, states: new Map(), onEdit }}>
+    <EditProvider value={{ mode, states, onEdit }}>
       <CommentsProvider value={{ threads: [], enabled: true, open }}>
         <ExtractedValues ex={ex} onOpen={onOpen} />
       </CommentsProvider>
@@ -131,5 +134,107 @@ describe('Extracted values: loss and ratio tables follow the report layout (audi
     expect(emptyColumns('Roll-forward by month')).toEqual([])
     expect(emptyColumns('Aging')).toEqual([])
     cleanup()
+  })
+})
+
+const ROLL = 'Roll-forward by month'
+const FINLOC = 'move-trust-finloc-2000-inc.dashboard.json'
+const DYNAMIC = 'move-trust-dynamic-capital.dashboard.json'
+const section = (id: string) => document.getElementById(`rv-sec-${id}`)!.closest('section') as HTMLElement
+const kvLabels = (id: string) => [...section(id).querySelectorAll('.rv-kv__label')].map(e => e.textContent)
+const withLayout = (ex: Extraction, layout: string): Extraction => ({ ...ex, meta: { ...(ex.meta as object), layout } as Extraction['meta'] })
+type HistRow = Record<string, unknown>
+
+describe('Extracted values read like the SetRep (W2)', () => {
+  // T-05: every roll-forward cell holds the value of the key its header names, row by row, on the real objects.
+  it.each([FINLOC, 'f-pil-2-0-moneda-capital-corp.dashboard.json', DYNAMIC])('%s: each Roll-forward value sits under the header of its own key', file => {
+    const ex = moveExtraction(file)
+    show(ex)
+    const keyOf = Object.fromEntries(Object.entries(labelsFor(ex).rollforward).map(([k, v]) => [v, k]))
+    const hs = headers(ROLL).slice(0, -2) as string[]
+    const hist = ex.deal.period_history as HistRow[]
+    const trs = bodyRows(ROLL)
+    expect(trs).toHaveLength(hist.length)
+    for (const tr of trs) {
+      const row = hist.find(r => formatPeriod(r.period as string) === tr.children[0].textContent)!
+      expect(row, `row ${tr.children[0].textContent}`).toBeTruthy()
+      hs.forEach((h, i) => {
+        if (i === 0) return
+        const key = keyOf[h]
+        const want = key === 'closing_contracts' ? count(row[key]) : money(row[key])
+        expect((tr.children[i].textContent ?? '').trim(), `${row.period} ${h} (${key})`).toBe(want)
+      })
+    }
+    cleanup()
+  })
+
+  it('A2: a Roll-forward column with no non-zero value in any month is hidden and named under the table', () => {
+    // Dynamic: charge_off is 0 in all four months; ineligible_buyback holds a value in one.
+    show(moveExtraction(DYNAMIC))
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Ineligible buyback', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(screen.getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: Charge-off')
+  })
+
+  it('A2: sourced zeros do not keep a column (Moneda, as extracted), and the note uses the name for the layout', () => {
+    const ex = monedaFx as unknown as Extraction
+    expect(ex.sources['/period_history/3/charge_off']).toBeTruthy()   // a sourced zero
+    show(ex)
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(screen.getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: NPV adjustment')
+  })
+
+  it('A2: a column absent or null in every month is hidden without a note; one non-zero month shows it', () => {
+    // Deliberate change to Dynamic: charge_off set to null in every month.
+    const deal = dealObject(DYNAMIC)
+    deal.period_history = (deal.period_history as HistRow[]).map(r => ({ ...r, charge_off: null }))
+    show({ ...moveExtraction(DYNAMIC), deal })
+    expect(headers(ROLL)).not.toContain('Charge-off')
+    expect(screen.queryByTestId('hidden-columns')).toBeNull()
+    cleanup()
+    // Finloc as it is: charge_off and adjustment_increase each hold a value in some month, so both show, zeros included.
+    show(moveExtraction(FINLOC))
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Charge-off', 'Upward adjustment', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(screen.queryByTestId('hidden-columns')).toBeNull()
+  })
+
+  it('A2: an edited cell keeps its column', () => {
+    const ex = moveExtraction(DYNAMIC)
+    const edit = { id: 'e1', pointer: '/period_history/3/charge_off', old_value: 0, new_value: 0, reason: 'checked on page 2', at: '2026-11-27T10:00:00Z', actor_role: 'tao_admin' }
+    show(ex, 'read', new Map([[edit.pointer, { pointer: edit.pointer, original: 0, current: edit, chain: [edit] } as unknown as EditState]]))
+    expect(headers(ROLL)).toContain('Charge-off')
+  })
+
+  it('T-05: the split adjustment columns take the printed column name of the layout; all names come from one map', () => {
+    show(withLayout(moveExtraction(FINLOC), 'move-trust-settrep-multicurrency-v1'))
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Adjustment to portfolio (−)', 'Adjustment to portfolio (+)', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(labelsFor(withLayout(moveExtraction(FINLOC), 'move-trust-servicer-report-v1'))).toBe(LABELS)
+    expect(labelsFor(undefined)).toBe(LABELS)
+  })
+
+  it('A3: Contracts holds counts; Prior closing contracts is dropped when it equals Opening, with one line saying so', () => {
+    // Moneda Aug 2026: opening 217, prior closing 217.
+    show(monedaFx as unknown as Extraction)
+    expect(kvLabels('contracts')).toEqual(['Opening', 'Closing', 'Change', 'Change %'])
+    expect(within(section('contracts')).getByTestId('opening-is-prior').textContent).toBe(OPENING_IS_PRIOR_CLOSING)
+    expect(OPENING_IS_PRIOR_CLOSING).toBe('Opening equals the prior month’s closing')
+    // Prior closing balance is a balance: it is under Balances now.
+    expect(kvLabels('balances')).toContain('Prior closing balance')
+    expect(section('balances').textContent).toContain(formatCurrency(15792784.34))
+    expect(section('contracts').textContent).not.toContain('Prior closing balance')
+  })
+
+  it('A3: Opening and Prior closing contracts both show when they differ', () => {
+    // Dynamic Jul 2026: opening 617, prior closing 597.
+    show(moveExtraction(DYNAMIC))
+    expect(kvLabels('contracts')).toEqual(['Opening', 'Closing', 'Change', 'Change %', 'Prior closing contracts'])
+    expect(section('contracts').textContent).toContain('617')
+    expect(section('contracts').textContent).toContain('597')
+    expect(screen.queryByTestId('opening-is-prior')).toBeNull()
+  })
+
+  it('A4: the covenant table has no Utilization column; facility utilization stays under Balances', () => {
+    show(monedaFx as unknown as Extraction)
+    expect(headers('Covenants')).toEqual(['Ref', 'Test', 'Kind', 'Value', 'Threshold', 'Status', 'Report says', 'Source', 'Comments'])
+    expect(kvLabels('balances')).toContain('Utilization')
   })
 })
