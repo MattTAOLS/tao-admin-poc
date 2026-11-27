@@ -38,6 +38,11 @@ export const Large: S = {
     footer={<><Button>Cancel</Button><Button variant="primary">Regenerate</Button></>}
     children={<Field label="Program"><Select options={[{ value: 'move', label: 'MOVE Trust' }, { value: 'fpil', label: 'F-PIL 2.0' }]} /></Field>} />,
 }
+/** Near the full window (96vw by 92vh); the body fills the height. Used for the report page viewer. */
+export const ExtraLarge: S = {
+  render: () => <Demo label="Open page view…" size="xl" title="Report page 2 of 16" footer={<Button variant="primary">Close</Button>}
+    children={<div style={{ flex: 1, minHeight: 0, overflow: 'auto', border: '1px solid var(--border-card)', borderRadius: 8, background: 'var(--cream)' }} />} />,
+}
 export const Small: S = { render: () => <Demo label="Small" size="sm" title="Discard changes?" footer={<><Button>Keep editing</Button><Button variant="danger">Discard</Button></>} /> }
 /** While a request is in flight: Escape, backdrop and close do nothing. */
 export const Busy: S = {
