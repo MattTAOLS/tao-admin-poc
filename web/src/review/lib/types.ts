@@ -51,7 +51,29 @@ export type HoldRequest = { note?: string | null; note_to_partners?: string | nu
 /** `targets`: JSON pointers approve writes to on use_ours / use_report (finding.schema.json). */
 export type Finding = FindingView & { extraction_id?: string; created_at?: string; targets?: string[] }
 
-export type Source = { page: number; raw_text: string; bbox?: number[] | null; confidence?: number | null; pass?: number }
+/** contracts/extraction.schema.json > sources. Wave F adds kind, derived_from and the read-back fields; an extraction
+ * from before wave F has none of them, and its page is always a number. */
+export type SourceKind = 'read' | 'derived' | 'template'
+export type Source = {
+  /** null only for kind template (no page was read). */
+  page: number | null
+  raw_text: string
+  bbox?: number[] | null
+  confidence?: number | null
+  pass?: number
+  kind?: SourceKind
+  /** kind derived: JSON pointers of the inputs, the primary input (the cell a reviewer would check) first. */
+  derived_from?: string[]
+  /** Read-back result (rule R23): true, false, or null when it could not be checked. */
+  verified?: boolean | null
+  read_back?: string | null
+  column_header?: string | null
+  verify_note?: string | null
+}
+/** meta.source_links: the read-back totals the extraction wrote. Shown as they are. */
+export type SourceLinks = { checked: number; verified: number; failed: number; not_verifiable: number; template: number }
+/** One row of an R23 finding's context.failures. */
+export type LinkFailure = { pointer: string; page?: number | null; value?: unknown; read_back?: string | null; note?: string | null }
 
 export type ExtractionMeta = {
   upload_id?: string
@@ -63,6 +85,8 @@ export type ExtractionMeta = {
   confidence?: number | null
   /** real API only: months carried over from the last publication (no per-field source in this upload). */
   history?: { carried?: string[]; periods?: string[]; extended_from?: string | null }
+  /** Wave F: absent on extractions from before it. */
+  source_links?: SourceLinks
   [k: string]: unknown
 }
 
@@ -82,6 +106,9 @@ export type Extraction = {
 
 export type Deal = { slug: string; name: string; program_slug: string; servicer: string; template_id: string }
 export type Program = { slug: string; name: string; partner_slug: string; currency: string; limit: number; warehouse_limit?: number | null }
+
+/** contracts/openapi.yaml > Setting (GET /settings), as far as the review pages read it. */
+export type Setting = { key: string; value: unknown; updated_at?: string | null; updated_by?: string | null }
 
 export type AuditEntry = {
   id: string

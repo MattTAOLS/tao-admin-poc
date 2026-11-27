@@ -10,6 +10,8 @@ type Nat = { w: number; h: number }
 
 /** The finding-card crop keeps the contract default; the viewer asks for sharper images by zoom. */
 export const CROP_DPI: PageDpi = 110
+/** Height of the finding-card crop in CSS pixels (review.css .rv-crop); 170 before wave F, which testers found too small. */
+export const CROP_HEIGHT = 260
 export type Zoom = 'fit' | 1 | 2 | 4
 export const ZOOMS: { id: Zoom; label: string }[] = [{ id: 'fit', label: 'Fit' }, { id: 1, label: '100%' }, { id: 2, label: '200%' }, { id: 4, label: '400%' }]
 /** Zoom when the viewer opens on a value or a finding with an outline, and for Zoom to value. */
@@ -88,7 +90,7 @@ export function PageCrop({ uploadId, page, boxes = [], focus, onZoom }: { upload
   const { url, failed } = usePageImage(uploadId, page, CROP_DPI)
   const [pt, setPt] = useState<PagePt>()
   if (failed) return <div className="rv-cropstate">Page {page} image is not available. Open the PDF to check this page.</div>
-  if (!url) return <div aria-busy="true"><SkeletonBlock height={170} radius={8} /><span className="ds-visually-hidden">Loading page {page}</span></div>
+  if (!url) return <div aria-busy="true"><SkeletonBlock height={CROP_HEIGHT} radius={8} /><span className="ds-visually-hidden">Loading page {page}</span></div>
 
   let style: CSSProperties | undefined
   const around = focus ? [focus] : boxes
@@ -112,15 +114,19 @@ export function PageCrop({ uploadId, page, boxes = [], focus, onZoom }: { upload
   )
 }
 
-export type ViewerTarget = { page: number; boxes?: Box[]; tone?: 'finding' | 'source'; caption?: string; raw?: string }
+/** `outlined` words what the outline is when it is not the value's own cell (a computed value's primary input). */
+export type ViewerTarget = { page: number; boxes?: Box[]; tone?: 'finding' | 'source'; caption?: string; raw?: string; outlined?: string }
+/** The Dialog size the viewer opens in: near the full window, the page box filling the height that is left. */
+export const VIEWER_SIZE = 'xl' as const
 
-/** Full-page viewer: Fit / 100 / 200 / 400%, Zoom to value, previous / next page. Outlines the boxes it was opened
- * with. Keyboard: + and - change zoom, Z zooms to the value, arrow keys pan the focused page, Escape closes. */
+/** Full-page viewer, near the full window: Fit / 100 / 200 / 400%, Zoom to value, previous / next page, and a link
+ * that opens the page image in a new tab. Outlines the boxes it was opened with. Keyboard: + and - change zoom, Z zooms to the value, arrow keys pan the focused page, Escape closes. */
 export function PageViewer({ uploadId, target, pageCount, onClose }: { uploadId: string; target: ViewerTarget | null; pageCount?: number | null; onClose: () => void }) {
   const [page, setPage] = useState(target?.page ?? 1)
   const [zoom, setZoomState] = useState<Zoom>('fit')
   const [centreReq, setCentreReq] = useState(0)
-  const [shownDpi, setShownDpi] = useState<PageDpi>()
+  const [shown, setShown] = useState<Shown>()
+  const shownDpi = shown?.dpi
   const hasBoxes = !!target?.boxes && target.boxes.length > 0
   useEffect(() => {
     if (!target) return
@@ -143,33 +149,37 @@ export function PageViewer({ uploadId, target, pageCount, onClose }: { uploadId:
     else if ((e.key === 'z' || e.key === 'Z') && hasBoxes) { e.preventDefault(); zoomToValue() }
   }
   return (
-    <Dialog open onClose={onClose} size="lg" title={`Report page ${page}${pageCount ? ` of ${pageCount}` : ''}`}
+    <Dialog open onClose={onClose} size={VIEWER_SIZE} title={`Report page ${page}${pageCount ? ` of ${pageCount}` : ''}`}
       description={target.caption}
       footer={<Button variant="primary" onClick={onClose}>Close</Button>}>
-      <div onKeyDown={onKeyDown} data-testid="page-viewer">
+      <div className="rv-viewer" onKeyDown={onKeyDown} data-testid="page-viewer">
         <div className="rv-viewer__bar" role="toolbar" aria-label="Page view">
           {ZOOMS.map(z => <Button key={z.id} size="sm" aria-pressed={zoom === z.id} variant={zoom === z.id ? 'primary' : 'ghost'} onClick={() => setZoom(z.id)}>{z.label}</Button>)}
           {hasBoxes && <Button size="sm" onClick={zoomToValue} aria-keyshortcuts="Z">Zoom to value</Button>}
           <Button size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Previous page</Button>
           <Button size="sm" disabled={!!pageCount && page >= pageCount} onClick={() => setPage(p => p + 1)}>Next page</Button>
+          {shown && <a className="rv-viewer__newtab" href={shown.url} target="_blank" rel="noopener noreferrer" data-testid="viewer-newtab">Open page in new tab</a>}
           <span className="rv-muted" data-testid="viewer-status">
             {shownDpi ? `${shownDpi} dpi` : 'Loading'}
-            {hasBoxes && (onTargetPage ? ` · Outlined: ${target.tone === 'source' ? 'the cell this value came from' : 'the cells the rule read'}` : ` · Outlines are on page ${target.page}`)}
+            {hasBoxes && (onTargetPage ? ` · Outlined: ${target.outlined ?? (target.tone === 'source' ? 'the cell this value came from' : 'the cells the rule read')}` : ` · Outlines are on page ${target.page}`)}
           </span>
         </div>
         <ViewerPage key={page} uploadId={uploadId} page={page} zoom={zoom} centreReq={centreReq} boxes={onTargetPage ? target.boxes ?? [] : []}
-          tone={target.tone ?? 'finding'} onShown={setShownDpi} />
+          tone={target.tone ?? 'finding'} onShown={setShown} />
         {target.raw && onTargetPage && <div className="rv-raw">Raw text: {target.raw}</div>}
       </div>
     </Dialog>
   )
 }
 
+/** The sharpest image of the page on screen: its dpi, and its object URL (what Open page in new tab opens). */
+type Shown = { dpi: PageDpi; url: string }
+
 /** One page, drawn from stacked images: the 110 dpi image (usually cached from the finding crop) underneath, the
  * 200 and 300 dpi images on top once each has loaded. The lower image stays visible until the sharper one is ready,
  * so changing zoom never blanks the page. Outlines are placed in page points, so they fit every layer. */
 function ViewerPage({ uploadId, page, zoom, centreReq, boxes, tone, onShown }: {
-  uploadId: string; page: number; zoom: Zoom; centreReq: number; boxes: Box[]; tone: 'finding' | 'source'; onShown: (dpi: PageDpi | undefined) => void
+  uploadId: string; page: number; zoom: Zoom; centreReq: number; boxes: Box[]; tone: 'finding' | 'source'; onShown: (s: Shown | undefined) => void
 }) {
   const want = dpiForZoom(zoom)
   // Once 300 dpi has been asked for on this page it stays on top, so zooming back out does not drop to a softer image.
@@ -189,7 +199,8 @@ function ViewerPage({ uploadId, page, zoom, centreReq, boxes, tone, onShown }: {
   const pt = geomLayer ? pagePoints(nats[geomLayer.dpi]!, geomLayer.dpi) : undefined
   const loaded = layers.filter(l => l.url && nats[l.dpi]).map(l => l.dpi)
   const shown = loaded.length ? loaded[loaded.length - 1] : undefined
-  useEffect(() => { onShown(shown) }, [shown, onShown])
+  const shownUrl = layers.find(l => l.dpi === shown)?.url
+  useEffect(() => { onShown(shown && shownUrl ? { dpi: shown, url: shownUrl } : undefined) }, [shown, shownUrl, onShown])
 
   const ptKey = pt ? `${pt.w.toFixed(1)}x${pt.h.toFixed(1)}` : ''
   useEffect(() => {
