@@ -162,6 +162,7 @@ export type TaoUser = { id: string; name: string; email: string; role: string; s
 export type NewsRun = {
   id: string; trigger: 'schedule' | 'manual' | 'recheck'; status: 'queued' | 'running' | 'ok' | 'partial' | 'failed'
   company_slug?: string | null; items_added: number; adverse_added: number
-  errors: { company_slug?: string | null; source: string; message: string }[]
+  /** `code` (wave F): what kind of problem; absent on runs from before it. */
+  errors: { company_slug?: string | null; source: string; message: string; code?: string }[]
   stats?: { kept?: number; excluded?: number; pending?: number; candidates?: number }
 }

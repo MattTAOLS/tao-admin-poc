@@ -294,6 +294,68 @@ describe('Latest news (wave E: confirmed dates, sources, the news check)', () =>
     expect(within(news()).getByRole('list', { name: 'News items' })).toBeTruthy()      // and stayed on screen meanwhile
   }, 60_000)
 
+  const runNow = async () => {
+    renderAt(ESSEX, 'tao_admin')
+    await ready()
+    const news = document.getElementById('news')!
+    await userEvent.click(within(news).getByRole('button', { name: 'Run now' }))
+    return news
+  }
+  const GDELT_NOTICE = 'GDELT: Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries.'
+
+  it('Run now, partial: what was found first, then one plain sentence per problem, raw messages under Details', async () => {
+    state.runResult = { status: 'partial', errors: [
+      { company_slug: 'essex-lease-financial-corp', source: 'gdelt', message: GDELT_NOTICE, code: 'rate_limited' },
+      { company_slug: 'essex-lease-financial-corp', source: 'gdelt', message: GDELT_NOTICE, code: 'rate_limited' },
+      { company_slug: 'essex-lease-financial-corp', source: 'gdelt', message: GDELT_NOTICE, code: 'rate_limited' },
+      { company_slug: null, source: 'gdelt', message: 'gdelt rate-limited; skipped remaining companies', code: 'rate_limited' },
+      { company_slug: 'essex-lease-financial-corp', source: 'google_news', message: 'page not read (SourceError: HTTP 403): https://example.com/a', code: 'page_unreadable' },
+    ] }
+    const news = await runNow()
+    const status = await within(news).findByTestId('news-run-status')
+    await waitFor(() => expect(status.textContent).toBe('Search finished: 2 stories added, 3 excluded by the news check.'))
+    expect(status.getAttribute('role')).toBe('status')
+    const problems = within(within(news).getByTestId('news-run-problems')).getAllByRole('listitem').map(li => li.textContent)
+    expect(problems).toEqual([                                    // four GDELT errors, one line
+      'GDELT asked us to slow down, so some searches were skipped. Try again in a few minutes.',
+      'An article page could not be read, so its date is not confirmed.',
+    ])
+    expect(status.textContent).not.toContain('Please limit requests')
+    const details = within(news).getByTestId('news-run-details') as HTMLDetailsElement
+    expect(details.open).toBe(false)                              // folded until asked for
+    expect(within(details).getByText('Details')).toBeTruthy()
+    expect(within(details).getAllByRole('listitem', { hidden: true }).map(li => li.textContent)).toEqual([
+      `gdelt (essex-lease-financial-corp): ${GDELT_NOTICE}`,
+      'gdelt: gdelt rate-limited; skipped remaining companies',
+      'google_news (essex-lease-financial-corp): page not read (SourceError: HTTP 403): https://example.com/a',
+    ])
+  }, 60_000)
+
+  it('Run now, failed: says it failed, then why in plain words; an old run without codes still reads', async () => {
+    state.runResult = { status: 'failed', items_added: 0, stats: {}, errors: [
+      { company_slug: null, source: 'google_news', message: 'URLError: timed out', code: 'source_down' },
+      { company_slug: null, source: 'worker', message: 'company_feeds is off; nothing was fetched' },
+    ] }
+    const news = await runNow()
+    const status = await within(news).findByTestId('news-run-status')
+    await waitFor(() => expect(status.textContent).toBe('The search failed.'))
+    expect(status.getAttribute('role')).toBe('alert')
+    expect(within(within(news).getByTestId('news-run-problems')).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      'Google News did not answer.', 'Something else went wrong with the news worker.'])
+  }, 60_000)
+
+  it('Run now, while it runs: says a search usually takes a few minutes and why, with no number of minutes', async () => {
+    state.runPolls = 1
+    const news = await runNow()
+    const status = await within(news).findByTestId('news-run-status')
+    expect(status.textContent).toBe('Searching the news for this company. A search usually takes a few minutes, because the free news sources ask for slow requests.')
+    expect(status.textContent).not.toMatch(/\d/)
+    expect(within(news).queryByTestId('news-run-problems')).toBeNull()
+    await waitFor(() => expect(status.textContent).toBe('Search finished: 2 stories added, 3 excluded by the news check.'), { timeout: 15_000 })
+    expect(within(news).queryByTestId('news-run-problems')).toBeNull()        // a clean run lists no problems
+    expect(within(news).queryByTestId('news-run-details')).toBeNull()
+  }, 60_000)
+
   it('Run now says so in plain words when another run is in progress', async () => {
     state.run = 'active'
     renderAt(ESSEX, 'tao_admin')

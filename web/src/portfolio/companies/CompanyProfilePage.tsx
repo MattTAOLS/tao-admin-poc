@@ -19,6 +19,7 @@ import {
   AdverseSection, BalanceChartSection, BalanceSection, CovenantFocus, CovenantHistorySection, DocumentsSection, KpiSection, LossSection, NewsSection,
   PerformanceSection, RestatementsSection, Section, SignalsSection, featuredSeries, type Compare,
 } from './sections'
+import { problemDetails, problemSentences } from './runErrors'
 import type { AdverseItem, Company, CompanyContact, CompanyDealRef, CompanyInsights, CompanyNewsSearch, CompanyNote, CompanyRow, NewsItem, NewsRun, TaoUser } from './types'
 import { LANGUAGE_WORD, companyLinks, errText, fmtDay, useCaller, useCompaniesEnabled } from './util'
 import './companies.css'
@@ -72,6 +73,9 @@ function useGet<T>(path: string | null, reload = 0): [T | null | 'error', (fn: (
 const RUN_DONE: readonly string[] = ['ok', 'partial', 'failed']
 /** Run now: ask for the run every 3 s for up to 5 minutes. */
 const RUN_POLL_MS = 3000, RUN_POLLS = 100
+/** While a run is going: why it is slow, with no number of minutes (none has been measured). */
+export const RUN_BUSY = 'Searching the news for this company. A search usually takes a few minutes, because the free news sources ask for slow requests.'
+type RunNote = { busy: boolean; tone: 'ok' | 'bad' | null; message: string | null; problems?: string[]; details?: string[] }
 
 function Profile({ initial }: { initial: Company }) {
   const shell = useShell()
@@ -91,7 +95,7 @@ function Profile({ initial }: { initial: Company }) {
   const [showExcluded, setShowExcluded] = useState(false)
   // Run now (TAO Admin): a news search for this company alone; when it ends the news, adverse items and counts reload.
   const [newsReload, setNewsReload] = useState(0)
-  const [run, setRun] = useState<{ busy: boolean; tone: 'ok' | 'bad' | null; message: string | null }>({ busy: false, tone: null, message: null })
+  const [run, setRun] = useState<RunNote>({ busy: false, tone: null, message: null })
   const live = useRef(true)
   useEffect(() => { live.current = true; return () => { live.current = false } }, [])
 
@@ -113,7 +117,7 @@ function Profile({ initial }: { initial: Company }) {
   const [rows] = useGet<CompanyRow[]>('/companies', newsReload)
 
   const runNow = async () => {
-    setRun({ busy: true, tone: null, message: 'Searching the news for this company…' })
+    setRun({ busy: true, tone: null, message: RUN_BUSY })
     try {
       const queued = await api<NewsRun>(`/news/runs?company_slug=${enc}`, { method: 'POST' })
       let r: NewsRun | undefined = queued
@@ -129,8 +133,11 @@ function Profile({ initial }: { initial: Company }) {
       setNewsReload(n => n + 1)
       const kept = r.stats?.kept ?? r.items_added, excluded = r.stats?.excluded ?? 0
       const found = `${kept ? `${kept} ${kept === 1 ? 'story' : 'stories'} added` : 'no new stories'}${excluded ? `, ${excluded} excluded by the news check` : ''}`
-      if (r.status === 'failed') setRun({ busy: false, tone: 'bad', message: `The search failed: ${r.errors[0]?.message ?? 'no reason given'}` })
-      else setRun({ busy: false, tone: 'ok', message: r.status === 'partial' ? `Search finished with ${r.errors.length} ${r.errors.length === 1 ? 'problem' : 'problems'}: ${found}. First: ${r.errors[0]?.message ?? ''}` : `Search finished: ${found}.` })
+      // What was found first, then the problems in plain words (one sentence per kind and source); the raw messages
+      // sit under "Details". A failed run found nothing, so it only says that it failed and why.
+      const problems = problemSentences(r.errors), details = problemDetails(r.errors)
+      if (r.status === 'failed') setRun({ busy: false, tone: 'bad', message: problems.length ? 'The search failed.' : 'The search failed. No reason was recorded.', problems, details })
+      else setRun({ busy: false, tone: 'ok', message: `Search finished: ${found}.`, problems, details })
     } catch (e) {
       if (!live.current) return
       const code = (e as { code?: string })?.code
