@@ -17,6 +17,8 @@ import {
 } from '../lib/edits'
 import type { Correction, CorrectionStatus, Extraction, Finding, Upload, ValueEdit } from '../lib/types'
 import { PageCrop, type ViewerTarget } from './PageImage'
+import { NOTE_HINT, UseTemplate } from './NoteTemplate'
+import { covenantSummaryText } from '../lib/noteTemplates'
 
 export const correctionPath = (uploadId: string, correctionId: string) => `/admin/uploads/queue/${uploadId}?correction=${correctionId}`
 export const CorrectionTag = () => <StatusPill tone="dpv" size="sm">Correction</StatusPill>
@@ -43,8 +45,10 @@ type Row = { pointer: string; input: string }
 
 /** "Correct a value…": one or more values with new values, a reason (10+ characters) and an optional note to partners.
  * The result says whether it was published as the next version or is waiting in the approval queue. */
-export function CorrectionDialog({ upload, open, title, initialPointer, onClose, onDone, data }: {
+export function CorrectionDialog({ upload, open, title, initialPointer, onClose, onDone, data, names }: {
   upload: Upload; open: boolean; title: string; initialPointer?: string | null
+  /** Names for the note template's {deal_name} and {program_name}; a field without a value stays in braces. */
+  names?: { deal?: string; program?: string }
   onClose: () => void; onDone: (c: Correction) => void
   /** The review page passes what it has loaded; the Reports library leaves it out and the dialog loads it. */
   data?: { ex?: Extraction; findings?: Finding[]; edits?: ValueEdit[]; corrections?: Correction[] }
@@ -174,9 +178,17 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
           error={touched && !reasonOk ? `Give a reason of at least ${MIN_EDIT_REASON} characters (${reason.trim().length} so far).` : undefined}>
           <Textarea rows={3} value={reason} onChange={e => setReason(e.target.value)} onBlur={() => setTouched(true)} />
         </Field>
-        <Field label="Note to partners (optional)" hint="Sent to partners with the correction, as a note from TAO in the correction notification.">
-          <Textarea rows={2} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
-        </Field>
+        <div>
+          <Field label="Note to partners (optional)" hint={`${NOTE_HINT} Sent to partners with the correction, as a note from TAO in the correction notification.`}>
+            <Textarea rows={2} value={note} maxLength={2000} onChange={e => setNote(e.target.value)} />
+          </Field>
+          <UseTemplate open use="correction" note={note} max={2000} disabled={busy} onUse={setNote}
+            fields={{ deal_name: names?.deal, program_name: names?.program, collection_period: formatPeriod(upload.collection_period), covenant_summary: covenantSummaryText(ex?.deal),
+              reason: reason.trim(),
+              // What changed, from the rows as filled in: "<value name>: <published> to <new>", in the value's own format.
+              change_list: ex ? parsed.filter(p => p.differs && p.next !== null)
+                .map(p => `${labelFor(ex, p.pointer)}: ${fmtFor(ex.deal, p.pointer)(p.cur)} to ${fmtFor(ex.deal, p.pointer)(p.next)}`).join('; ') : undefined }} />
+        </div>
         <div className="rv-whensave">
           <h3 className="rv-section__title">What happens when you correct</h3>
           <ul className="rv-summary">

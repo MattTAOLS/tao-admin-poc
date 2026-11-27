@@ -4,7 +4,7 @@ import { api, apiBlob, API_BASE, roleHeaders } from '@/shell/api'
 import { loadRole, type Role } from '@/shell/roles'
 import type {
   AppUser, AuditEntry, Comment, Correction, CorrectionDetail, CorrectionRequest, CorrectionStatus, Deal, Extraction, Finding, Me, OverrideChoice, Program,
-  HoldRequest, NotifyChoices, Recipients, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult,
+  HoldRequest, NotifyChoices, Recipients, Setting, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult,
 } from './types'
 
 const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
@@ -64,6 +64,8 @@ export const reviewApi = {
   reopenThread: (threadId: string) => api<Thread>(`/threads/${threadId}/reopen`, { method: 'POST' }),
   taoUsers: () => api<AppUser[]>('/users?partner_slug=tao&status=active'),
   recipients: (id: string) => api<Recipients>(`/uploads/${id}/recipients`),
+  /** Wave F: read for publish_note_templates only (the Note to partners templates). */
+  settings: () => api<Setting[]>('/settings'),
   regenerate: (programSlug?: string) =>
     api<{ queued?: boolean; programs?: string[]; publications?: number } | undefined>('/published/regenerate', json(programSlug ? { program_slug: programSlug } : {})),
 }
