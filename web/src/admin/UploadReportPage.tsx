@@ -6,7 +6,7 @@ import {
 import { usePageHeader } from '@/shell/header'
 import { adminApi, IN_FLIGHT, type ApiError, type Upload } from './data'
 import { useResource } from './hooks'
-import { FindingCountsText, LoadError, TextLink, addMonths, dealOptions, dealStanding, errorText, formatDateTime, periodHistoryHref, reportingLag, reviewHref, totalFindings } from './ui'
+import { FindingCountsText, LoadError, TextLink, addMonths, dealOptions, dealStanding, errorText, formatDateTime, periodHistoryHref, reportingLag, reviewHref, suggestPeriod, totalFindings } from './ui'
 
 export const POLL_MS = 2000
 const DROP_TEXT = 'Drop the settlement report PDF here, or click to choose'
@@ -51,7 +51,10 @@ export default function UploadReportPage() {
   )
   const standingReady = !!deal && !dealUploads.loading && !dealUploads.error && dealUploads.data?.deal === deal
   const standing = standingReady ? dealStanding(dealUploads.data!.uploads, deal) : undefined
-  const suggested = standing?.lastPublished ? addMonths(standing.lastPublished.collection_period, 1) : ''
+  // The month after the last published period, moved past months that already have an upload waiting.
+  const suggestion = standingReady ? suggestPeriod(dealUploads.data!.uploads, deal) : undefined
+  const suggested = suggestion?.period ?? ''
+  const skipped = suggestion?.skipped ?? []
   /** True once the user has typed a period themselves; the default never overwrites it. */
   const periodTyped = useRef(false)
   const [periodSuggested, setPeriodSuggested] = useState(false)
@@ -112,10 +115,13 @@ export default function UploadReportPage() {
                 <p>{standing.lastPublished
                   ? <>Last published: {formatPeriod(standing.lastPublished.collection_period)}{standing.lastPublished.published_at ? `, on ${formatDateTime(standing.lastPublished.published_at)}` : ''}.</>
                   : 'Nothing published yet.'}</p>
-                <p>{standing.latest
-                  ? <>Latest upload: {formatPeriod(standing.latest.collection_period)}, <UploadStatusPill status={standing.latest.status} size="sm" /></>
+                <p>{standing.newestPeriod
+                  ? <>Newest period uploaded: {formatPeriod(standing.newestPeriod.collection_period)}, <UploadStatusPill status={standing.newestPeriod.status} size="sm" /></>
                   : 'No uploads yet.'}</p>
-                {periodSuggested && period === suggested && <p className="adm-muted">The collection period is set to {formatPeriod(suggested)}, the month after the last published period. Change it if this report is for another month.</p>}
+                {periodSuggested && period === suggested && <p className="adm-muted">{skipped.length === 0
+                  ? `The collection period is set to ${formatPeriod(suggested)}, the month after the last published period.`
+                  : `${listPeriods(skipped)} already ${skipped.length === 1 ? 'has an upload' : 'have uploads'} in the queue, so the collection period is set to ${formatPeriod(suggested)}, the next month without one.`}
+                  {' '}Change it if this report is for another month.</p>}
               </>}
           </div>
         )}
@@ -152,6 +158,12 @@ export default function UploadReportPage() {
         </>} />
     </form>
   )
+}
+
+/** "Jul 2026", "Jul 2026 and Aug 2026", "Jul 2026, Aug 2026 and Sep 2026". */
+function listPeriods(periods: string[]) {
+  const names = periods.map(formatPeriod)
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
 /** `lag`: months from the reporting (page-header) month to the collection period for this deal's template. */
