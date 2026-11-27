@@ -12,7 +12,7 @@ import type { Deal } from '../data'
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api } from '@/shell/api'
 import SystemSettingsPage from '../SystemSettingsPage'
-import { FEEDS_DEFAULT, asFeeds, describe as describeSetting, feedsErrors, runErrorText, settingDiff, timeZones, type NewsRun, type Setting } from '../settings'
+import { FEEDS_DEFAULT, asFeeds, describe as describeSetting, feedsErrors, foldRunErrors, runErrorText, runProblemsSummary, settingDiff, timeZones, type NewsRun, type Setting } from '../settings'
 
 const mockApi = vi.mocked(api)
 const root = resolve(__dirname, '../../../..')
@@ -184,7 +184,7 @@ describe('System settings: Companies and news', () => {
     expect(table.querySelectorAll('.ds-pill__dot')).toHaveLength(3)
     expect(within(rows[1]).getAllByRole('cell').map(c => c.textContent).slice(3, 6)).toEqual(['10', '14', '1'])
     expect(within(rows[1]).getByText('None')).toBeInTheDocument()
-    const sum = within(rows[0]).getByText('2 errors')
+    const sum = within(rows[0]).getByText('2 problems')
     const det = sum.closest('details')!
     expect(det.open).toBe(false)
     await userEvent.click(sum)
@@ -195,7 +195,7 @@ describe('System settings: Companies and news', () => {
       'Moneda Capital Corp: Something else went wrong with GDELT.Details: timeout after 20 s',
       'Something else went wrong with Google News.Details: HTTP 503',
     ])
-    expect(within(rows[2]).getByText('1 error')).toBeInTheDocument()
+    expect(within(rows[2]).getByText('1 problem')).toBeInTheDocument()
     expect(screen.getByText(/Runs every day at 06:00 America\/Toronto/)).toBeInTheDocument()
   })
 
@@ -214,7 +214,7 @@ describe('System settings: Companies and news', () => {
     renderPage(PATH, route)
     await section()
     const table = await screen.findByRole('table', { name: 'News runs, newest first' })
-    const det = within(table).getByText('8 errors').closest('details')!
+    const det = within(table).getByText('8 problems').closest('details')!
     const items = within(det).getAllByRole('listitem')
     expect(items.map(li => li.firstChild!.textContent)).toEqual([
       'GDELT asked us to slow down, so some searches were skipped. Try again in a few minutes.',
@@ -227,6 +227,42 @@ describe('System settings: Companies and news', () => {
       'Something else went wrong with GDELT.',
     ])
     expect(items.map(li => li.querySelector('.adm-runerr__raw')!.textContent)).toEqual(coded.map(e => `Details: ${e.message}`))
+  })
+
+  // Found in the browser run on the real stack: GDELT refused three tries for Dynamic Capital in one run, and the
+  // list printed the same sentence, with the same raw detail, three times.
+  it('folds an error repeated by retries into one line with a count; the raw message is listed once', async () => {
+    const retry = { company_slug: 'dynamic-capital', source: 'gdelt', code: 'rate_limited', message: 'Please limit requests to one every 5 seconds' }
+    const errors: NewsRun['errors'] = [retry, { company_slug: 'moneda-capital-corp', source: 'google_news', code: 'source_down', message: 'HTTP 503' }, { ...retry }, { ...retry }]
+    mockApi.mockImplementation(fake({ 'GET /news/runs': [run({ id: 'r10', status: 'partial', errors })] }, [...SETTINGS.filter(s => s.key !== 'company_feeds'), ON]))
+    renderPage(PATH, route)
+    await section()
+    const table = await screen.findByRole('table', { name: 'News runs, newest first' })
+    const det = within(table).getByText('2 problems (4 errors)').closest('details')!
+    const items = within(det).getAllByRole('listitem')
+    expect(items.map(li => li.firstChild!.textContent)).toEqual([
+      'Dynamic Capital: GDELT asked us to slow down, so some searches were skipped. Try again in a few minutes. (3 times)',
+      'Moneda Capital Corp: Google News did not answer.',
+    ])
+    expect(items.map(li => [...li.querySelectorAll('.adm-runerr__raw')].map(x => x.textContent))).toEqual([
+      ['Details: Please limit requests to one every 5 seconds'], ['Details: HTTP 503'],
+    ])
+  })
+
+  it('foldRunErrors: same sentence and same company fold; another company, another sentence or no company stay apart', () => {
+    const e = (company_slug: string | null, code: string | undefined, message: string) => ({ company_slug, source: 'gdelt', code, message })
+    const folded = foldRunErrors([
+      e('dynamic-capital', 'rate_limited', 'a'), e('dynamic-capital', 'rate_limited', 'a'), e('dynamic-capital', 'rate_limited', 'b'),
+      e('stride-capital', 'rate_limited', 'a'), e(null, 'rate_limited', 'a'), e('dynamic-capital', 'source_down', 'a'),
+      // Runs from before wave F have no code: they fold on the general sentence.
+      e('dynamic-capital', undefined, 'timeout'), e('dynamic-capital', undefined, 'timeout'),
+    ])
+    expect(folded.map(p => [p.company_slug, p.count, p.details])).toEqual([
+      ['dynamic-capital', 3, ['a', 'b']], ['stride-capital', 1, ['a']], [null, 1, ['a']], ['dynamic-capital', 1, ['a']], ['dynamic-capital', 2, ['timeout']],
+    ])
+    expect(runProblemsSummary(folded)).toBe('5 problems (8 errors)')
+    expect(runProblemsSummary(folded.slice(1, 2))).toBe('1 problem')
+    expect(runProblemsSummary(foldRunErrors([e(null, 'other', 'x'), e(null, 'other', 'x')]))).toBe('1 problem (2 errors)')
   })
 
   it('runErrorText: each code, each source name, no code', () => {

@@ -131,6 +131,28 @@ export function runErrorText(e: Pick<NewsRunError, 'source' | 'code'>): string {
   }
 }
 
+/** One line of a run's Errors list: every error of the run that reads as the same sentence for the same company.
+ * A retry repeats its error, so `count` can be above 1; `details` are the raw messages, each one once. */
+export type RunProblem = { company_slug: string | null; text: string; count: number; details: string[] }
+export function foldRunErrors(errors: NewsRunError[]): RunProblem[] {
+  const out: RunProblem[] = []
+  const at = new Map<string, RunProblem>()
+  for (const e of errors) {
+    const text = runErrorText(e)
+    const key = JSON.stringify([e.company_slug ?? null, text])
+    let p = at.get(key)
+    if (!p) { p = { company_slug: e.company_slug ?? null, text, count: 0, details: [] }; at.set(key, p); out.push(p) }
+    p.count += 1
+    if (e.message && !p.details.includes(e.message)) p.details.push(e.message)
+  }
+  return out
+}
+/** "5 problems (7 errors)": distinct problems first, the raw total only when repeats were folded. */
+export function runProblemsSummary(problems: RunProblem[]): string {
+  const total = problems.reduce((n, p) => n + p.count, 0)
+  return `${problems.length} problem${problems.length === 1 ? '' : 's'}${total > problems.length ? ` (${total} errors)` : ''}`
+}
+
 export type NewsRunStatus = 'queued' | 'running' | 'ok' | 'partial' | 'failed'
 export type NewsRun = {
   id: string; trigger: 'schedule' | 'manual' | 'recheck' | string; status: NewsRunStatus | string

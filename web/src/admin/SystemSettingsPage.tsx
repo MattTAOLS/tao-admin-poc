@@ -10,7 +10,7 @@ import { LoadError, TextLink, errorText, formatDateTime } from './ui'
 import { torontoMonth } from './toronto'
 import {
   EDITABLE, FEED_SOURCES, KIND_LABEL, KIND_ORDER, RUN_CONFLICT, RUN_STATUS, SETTING_LABEL, TEMPLATE_FIELDS, TOLERANCE_MEANS, asBool, asCalendar,
-  asDefaults, asFeeds, asTemplates, cap, feedsErrors, isRequired, newsApi, parseRules, prefillCalendar, runErrorText, runFinished, setPref, settingDiff, settingsApi,
+  asDefaults, asFeeds, asTemplates, cap, feedsErrors, isRequired, newsApi, parseRules, prefillCalendar, foldRunErrors, runFinished, runProblemsSummary, setPref, settingDiff, settingsApi,
   sourceLabel, timeZones, validDay, type Calendar, type Defaults, type Feeds, type NewsRun, type Setting, type Templates,
 } from './settings'
 import NewsSourcesSection, { RECHECK_TEXT, RecheckDialog, RunStatsCell } from './NewsSourcesSection'
@@ -549,6 +549,7 @@ function NewsRuns({ feedsOn, schedule }: { feedsOn: boolean; schedule: string })
               </tr></thead>
               <tbody>{runs.map(r => {
                 const st = RUN_STATUS[r.status] ?? { tone: 'neutral' as const, label: cap(String(r.status)) }
+                const problems = foldRunErrors(r.errors)
                 return (
                   <tr key={r.id}>
                     <th scope="row">{TRIGGER_LABEL[r.trigger] ?? cap(String(r.trigger))}{r.company_slug && <div className="adm-muted">{cap(r.company_slug.replace(/-/g, ' '))} only</div>}</th>
@@ -560,11 +561,11 @@ function NewsRuns({ feedsOn, schedule }: { feedsOn: boolean; schedule: string })
                     <td className="adm-num">{formatNumber(r.adverse_added)}</td>
                     <td>{r.errors.length === 0 ? <span className="adm-muted">None</span> : (
                       <details className="adm-runerr">
-                        <summary>{r.errors.length} error{r.errors.length === 1 ? '' : 's'}</summary>
-                        <ul>{r.errors.map((x, i) => (
+                        <summary>{runProblemsSummary(problems)}</summary>
+                        <ul>{problems.map((x, i) => (
                           <li key={i}>
-                            {(x.company_slug ? `${cap(x.company_slug.replace(/-/g, ' '))}: ` : '') + runErrorText(x)}
-                            {x.message && <span className="adm-runerr__raw">Details: {x.message}</span>}
+                            {(x.company_slug ? `${cap(x.company_slug.replace(/-/g, ' '))}: ` : '') + x.text + (x.count > 1 ? ` (${x.count} times)` : '')}
+                            {x.details.map(d => <span key={d} className="adm-runerr__raw">Details: {d}</span>)}
                           </li>
                         ))}</ul>
                       </details>
