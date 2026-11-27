@@ -111,6 +111,22 @@ def test_page_is_the_page_of_the_field_holding_the_report_value():
     f = {"source_page": 12, "report_value": 100.0, "targets": ["/period_history/0/opening_balance"], "fields": ["/tranche_balance/closing"]}
     assert locate_source_page(f, RULE, EX) == (2, "leaf")
 
+def test_a_restatement_names_the_restated_cell_not_the_first_table():
+    """R11 restatement findings list the tables as fields (their identity across re-runs); the cell is in
+    context.pointer and gives the page. TLFC LP June 2026: an RVL ratio restatement used to name page 2."""
+    ex = copy.deepcopy(EX); ex["meta"]["upload_id"] = mf.META["upload_id"]
+    ex["deal"]["ratio_history"] = [{"month": "May-26", "loss_ratio_pct": 0.0}, {"month": "Jun-26", "loss_ratio_pct": 0.004}]
+    ex["sources"]["/ratio_history/0/loss_ratio_pct"] = {"page": 14, "bbox": [1, 2, 3, 4], "raw_text": "0.00%"}
+    ex["sources"]["/ratio_history/1/loss_ratio_pct"] = {"page": 14, "bbox": [1, 9, 3, 11], "raw_text": "0.40%"}
+    prior = {"collection_period": "May 2026", "ratio_history": [{"month": "May-26", "loss_ratio_pct": 0.002}]}
+    from rules import checks
+    rule = next(r for r in load_rules()["rules"] if r["id"] == "R11")
+    f = checks._restatement(rule, ex, "2026-05", "ratio_history.loss_ratio_pct", 0.002, 0.0, 0.0001, "percent_points", prior, "/ratio_history/0/loss_ratio_pct")
+    assert f["fields"] == ["/period_history", "/ratio_history", "prior:/period_history"] and f["context"]["pointer"] == "/ratio_history/0/loss_ratio_pct"
+    assert locate_source_page(f, rule, ex) == (14, "leaf")          # a zero: found by its own pointer, not by matching the table
+    del f["context"]["pointer"]
+    assert locate_source_page(f, rule, ex) == (2, "majority")       # what it was: the first table's page
+
 def test_page_steps_are_named_in_order():
     no_value = {"source_page": 12, "report_value": None}
     assert locate_source_page({**no_value, "fields": ["prior:/x", "/tranche_balance/closing"]}, RULE, EX) == (3, "leaf")

@@ -103,9 +103,9 @@ def locate_source_page(f: dict, rule: dict, extraction: dict):
     context.page_from, so a page nothing was read from is visible, not silent):
 
     check     the check set the page itself (different from the rule's hint);
-    leaf      the page of the field that holds the finding's report value (a target or field, or a leaf under one,
-              whose value in the deal is report_value); failing that, of the first target / field that is a leaf
-              with its own source;
+    leaf      the page of the field that holds the finding's report value (context.pointer, a target or a field, or
+              a leaf under one, whose value in the deal is report_value); failing that, of the first of them that is
+              a leaf with its own source;
     majority  a target / field is a row or a table: the page most of its leaves sit on;
     section   the page the section's heading was found on (deal.source_pages);
     hint      rules.yaml source_page_hint, an F-PIL 2.0 page number: used on an F-PIL extraction only.
@@ -113,7 +113,9 @@ def locate_source_page(f: dict, rule: dict, extraction: dict):
     hint = rule.get("source_page_hint")
     if f.get("source_page") != hint: return f.get("source_page"), "check"
     sources = extraction.get("sources") or {}
-    ptrs = [p for p in list(f.get("targets") or []) + list(f.get("fields") or []) if isinstance(p, str) and p.startswith("/")]
+    # context.pointer: the one cell a finding is about, where its fields can only name the table (R11 restatements)
+    own = (f.get("context") or {}).get("pointer")
+    ptrs = [p for p in [own] + list(f.get("targets") or []) + list(f.get("fields") or []) if isinstance(p, str) and p.startswith("/")]
     rv = f.get("report_value")
     if rv is not None and not isinstance(rv, bool):
         holds = lambda q: _src_page(sources, q) and _same_value(_deal_value(extraction, q), rv)

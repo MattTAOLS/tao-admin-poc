@@ -573,9 +573,12 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
     return out
 
 def _restatement(rule, ex, month, field, prior_value, value, t, unit, prior, pointer):
-    """`pointer`: the restated cell itself, first in `fields`, so the finding's page and outline are that cell's (wave F)."""
-    return finding(rule, _uid(ex), our_value=prior_value, report_value=value, difference=_r(value - prior_value, 6), tolerance=t, unit=unit, fields=[pointer, "/period_history", "/ratio_history", "prior:/period_history"],
-                   context={"month": month, "field": field, "prior_value": prior_value, "value": value, "prior_period": prior.get("collection_period"), "restatement": True},
+    """`pointer`: the restated cell itself, in context.pointer, so the finding's page is that cell's (wave F). `fields`
+    stays the tables: it is part of a finding's identity across re-runs (api review.finding_key), and a row's index
+    moves when history is chained."""
+    return finding(rule, _uid(ex), our_value=prior_value, report_value=value, difference=_r(value - prior_value, 6), tolerance=t, unit=unit, fields=["/period_history", "/ratio_history", "prior:/period_history"],
+                   context={"month": month, "field": field, "prior_value": prior_value, "value": value, "prior_period": prior.get("collection_period"), "restatement": True,
+                            "pointer": pointer},
                    message="Restatement: {field} for {month} was {prior_value} in the published {prior_period} report; this report says {value}")
 
 # ---------- R12 ----------
