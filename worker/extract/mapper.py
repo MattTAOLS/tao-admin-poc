@@ -36,6 +36,11 @@ class F:
     raw: str
     bbox: Optional[list[float]] = None
     confidence: float = 1.0
+    # set when the value is not what the box prints but is concluded from it (a zero for a column this layout
+    # does not print): the Recorder then writes it as derived from the box, with this text as the formula
+    note: Optional[str] = None
+    inputs: Optional[list] = None        # with note: the cells it was concluded from, the primary first
+    op: Optional[str] = None             # with note and inputs: arithmetic verify.py can redo (Recorder.derived)
 
     @classmethod
     def of(cls, c: Cell, page: int) -> "F":
@@ -66,6 +71,20 @@ class Parsed:
     unplaced: list = field(default_factory=list)           # [(section, field, page_hint)]
     notes: list = field(default_factory=list)
     extra: dict = field(default_factory=dict)              # engine- or template-specific sections
+
+
+def union_bbox(*boxes) -> Optional[list[float]]:
+    bs = [b for b in boxes if b is not None]
+    if not bs:
+        return None
+    return [round(min(b[0] for b in bs), 2), round(min(b[1] for b in bs), 2),
+            round(max(b[2] for b in bs), 2), round(max(b[3] for b in bs), 2)]
+
+
+def grow_line(cur: dict, line: Line):
+    """A test row that runs onto another printed line: its text and its box both take the line in."""
+    cur["raw"] += "\n" + line.text
+    cur["bbox"] = union_bbox(cur.get("bbox"), line.bbox)
 
 
 def load_template(template_id: str) -> dict:
@@ -321,7 +340,8 @@ def parse_enhancement(doc: Doc, tpl: dict, out: Parsed):
             if len(cs) == len(cols["with_actual"]):
                 out.enhancement["unfunded_actual"] = F.of(cs[cols["with_actual"].index("actual_unfunded_amount")], page.number)
             else:
-                out.enhancement["unfunded_actual"] = F(0.0, page.number, l.text, l.bbox)
+                out.enhancement["unfunded_actual"] = F(0.0, page.number, l.text, l.bbox,
+                                                       note="no Actual Unfunded Amount column in this table: zero")
             out.enhancement["unfunded_page"] = page.number
             return
     out.unplaced.append(("enhancement", "unfunded_total", page.number))
@@ -399,14 +419,15 @@ def parse_cnl(doc: Doc, tpl: dict, out: Parsed):
         if v["with_advance_range"] and m.group("advances"):
             adv_txt = m.group("advances")
             k = len(adv_txt.split())
-            adv = F(adv_txt, page.number, adv_txt, None)
+            adv = F(adv_txt, page.number, adv_txt, union_bbox(*[t.bbox for t in l.tokens[3:3 + k]]))
             ntok += k
         label_toks, vals = l.tokens[:ntok], l.tokens[ntok:]
         cs = cells(vals, left_edge=label_toks[-1].x1)
         if len(cs) != len(sec["columns"]):
             out.notes.append(f"cumulative_losses: {m.group('period')} has {len(cs)} cells")
             continue
-        row = {"period": F(m.group("period"), page.number, m.group("period"), label_toks[0].bbox), "advances": adv}
+        row = {"period": F(m.group("period"), page.number, m.group("period"), union_bbox(*[t.bbox for t in l.tokens[:3]])),
+               "advances": adv}
         row.update({c: F.of(cell, page.number) for c, cell in zip(sec["columns"], cs)})
         out.cnl.append(row)
     if not out.cnl:
@@ -436,6 +457,8 @@ def parse_borrower(doc: Doc, tpl: dict, out: Parsed):
                 continue
             month = l.tokens[0].text
             got = out.borrower.setdefault(month, {})
+            # the month as printed on this table (months the aggregate table does not print get their box here)
+            got.setdefault("_bmonth", F(month, page.number, month, l.tokens[0].bbox))
             for fld, rel in spec["pick"].items():
                 i = ratio_idx + rel
                 if 0 <= i < len(cs):
@@ -474,7 +497,7 @@ def parse_tests(doc: Doc, tpl: dict, out: Parsed):
                 and t not in ("CLEAN-UP PROVISION", "EVENTS OF DEFAULT EVENT TRIGGERED?"):
             # wrapped description line; the YES/NO answer sat at the end of the first line
             cur["desc"] = (cur["desc"] + " " + text).strip()
-            cur["raw"] += "\n" + l.text
+            grow_line(cur, l)
         else:
             cur = None if t.startswith("*") or t == "CLEAN-UP PROVISION" else cur
     if not out.tests:

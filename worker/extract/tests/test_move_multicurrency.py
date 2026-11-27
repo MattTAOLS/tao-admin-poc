@@ -136,7 +136,8 @@ def test_schema_and_provenance():
         missing = [ptr for ptr, v in leaves(ex["deal"]) if v is not None and ptr not in ex["sources"]]
         assert missing == [], missing[:10]
         for ptr, s in ex["sources"].items():
-            assert s["page"] >= 1 and isinstance(s["raw_text"], str)
+            assert (s["page"] is None and s["kind"] == "template") or s["page"] >= 1      # a template constant has no page (wave F)
+            assert isinstance(s["raw_text"], str)
         # printed cells carry their bbox; CAD-equivalent totals say how they were derived
         assert ex["sources"]["/period_history/0/activity_by_currency/spot_rate"]["bbox"] is not None
         assert ex["sources"]["/tranche_balance/by_currency/usd_closing_raw"]["raw_text"].startswith("derived:")

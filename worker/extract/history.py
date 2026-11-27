@@ -16,14 +16,31 @@ from .derive import _month_key
 EPS = 1e-9
 
 
-def _remap(sources: dict, old_prefix: str, new_prefix: str, period: str) -> dict:
+def _under(ptr: str, prefix: str) -> bool:
+    return ptr == prefix or ptr.startswith(prefix + "/")
+
+
+def _remap(sources: dict, old_prefix: str, new_prefix: str, period: str, same_report: bool = False) -> dict:
+    """The sources under old_prefix, moved to new_prefix. A derived source's `derived_from` moves with it: pointers
+    under the prefix are rewritten; pointers outside it are kept only when the row comes from the report the
+    result is built on (in another report they name that report's cells, not this object's)."""
     out = {}
     for k, v in sources.items():
-        if k.startswith(old_prefix + "/") or k == old_prefix:
+        if _under(k, old_prefix):
             nv = dict(v)
             nv["raw_text"] = f"{v['raw_text']} (report {period})"
+            if "derived_from" in nv:
+                nv["derived_from"] = [new_prefix + q[len(old_prefix):] if _under(q, old_prefix) else q
+                                      for q in nv["derived_from"] if same_report or _under(q, old_prefix)]
             out[new_prefix + k[len(old_prefix):]] = nv
     return out
+
+
+def _recount(extraction: dict):
+    """meta.source_links after sources were moved or dropped (only for an extraction that carries the totals)."""
+    if "source_links" in (extraction.get("meta") or {}):
+        from .verify import summarize
+        extraction["meta"]["source_links"] = summarize(extraction["sources"])
 
 
 def chain(extractions: list[dict]) -> dict:
@@ -42,7 +59,7 @@ def chain(extractions: list[dict]) -> dict:
         for e in order:
             if e["deal"].get(key):
                 p = e["deal"][key][0]["period"]
-                sources.update(_remap(e["sources"], f"/{key}/0", f"/{key}/{len(rows)}", p))
+                sources.update(_remap(e["sources"], f"/{key}/0", f"/{key}/{len(rows)}", p, e is exs[-1]))
                 rows.append(copy.deepcopy(e["deal"][key][0]))
         deal[key] = rows
 
@@ -111,6 +128,7 @@ def chain(extractions: list[dict]) -> dict:
         sources.update(_remap(prev["sources"], "/tranche_balance/closing", "/prior_closing_tranche_balance", periods[-2]))
         sources.update(_remap(prev["sources"], "/contracts/closing", "/prior_closing_contracts", periods[-2]))
     newest["meta"]["chained_periods"] = periods
+    _recount(newest)
     return newest
 
 
@@ -154,6 +172,9 @@ def _shift_sources(sources: dict, old_prefix: str, new_prefix: str):
     for k in [k for k in sources if k.startswith(old_prefix + "/")]:
         del sources[k]
     sources.update(moved)
+    for v in sources.values():      # derived values that name a moved leaf as an input follow it
+        if any(_under(q, old_prefix) for q in v.get("derived_from") or []):
+            v["derived_from"] = [new_prefix + q[len(old_prefix):] if _under(q, old_prefix) else q for q in v["derived_from"]]
 
 
 def extend(prior_deal: dict | None, extraction: dict) -> dict:
@@ -258,6 +279,7 @@ def extend(prior_deal: dict | None, extraction: dict) -> dict:
 
     for k in [k for k in sources if any(k == c or k.startswith(c + "/") for c in carried)]:
         del sources[k]
+    _recount(out)
     out["meta"]["history"] = {"extended_from": f"published {prior_period}", "carried": carried,
                               "periods": [r["period"] for r in deal["period_history"]]}
     return out
