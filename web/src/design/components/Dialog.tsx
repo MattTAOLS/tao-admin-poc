@@ -11,7 +11,9 @@ export type DialogProps = {
   children?: ReactNode
   /** Buttons, right-aligned. Put the primary action last. */
   footer?: ReactNode
-  size?: 'sm' | 'md' | 'lg'
+  /** sm 380 px, md 480 px, lg 760 px wide; xl is near the full window (96vw by 92vh) and its body fills the height:
+   * for content that needs the room, such as a report page image. */
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   /** False while a request is in flight: Escape and backdrop do nothing. */
   dismissable?: boolean
   /** Element to focus on open; defaults to the first focusable control in the body, else the dialog. */

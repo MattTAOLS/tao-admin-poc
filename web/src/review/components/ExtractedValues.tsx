@@ -1,7 +1,8 @@
-import { Fragment, memo, useState, type ReactNode } from 'react'
-import { Card, CovenantPill, DataTable, formatPeriod, type Column } from '@/design/components'
+import { Fragment, memo, useId, useState, type ReactNode } from 'react'
+import { Card, CovenantPill, DataTable, StatusPill, formatPeriod, type Column } from '@/design/components'
 import type { Extraction } from '../lib/types'
-import { getPointer, provenance, rowBox } from '../lib/provenance'
+import { getPointer, linkStatus, provenance, rowBox } from '../lib/provenance'
+import { pointerLabel } from '../lib/corrections'
 import { byFormat, count, covenantValue, money, pct, ratio, text, yesNo } from '../lib/format'
 import type { ViewerTarget } from './PageImage'
 import { EditableValue, useEdits } from './EditValue'
@@ -10,13 +11,58 @@ import { CommentButton } from './Comments'
 type Open = (t: ViewerTarget) => void
 type Fmt = (v: unknown) => ReactNode
 
-/** Page link(s) for a value or a row, or "from published <period>" for months carried from an earlier publication. */
+const NO_NOTE = 'no reason recorded'
+/** What the read-back said about a value's link (or a row's links): "Link not verified" when it failed, "Not
+ * verifiable" when a read value could not be checked. The reason the extraction stored shows on hover and on focus.
+ * Nothing is rendered for a verified link or for an extraction from before wave F. */
+export function LinkStatusMark({ ex, pointer }: { ex: Extraction; pointer: string }) {
+  const tipId = useId()
+  const st = linkStatus(ex, pointer)
+  if (!st) return null
+  const failed = st.state === 'failed'
+  const own = st.items.length === 1 && st.items[0].pointer === pointer
+  const MAX = 4
+  const lines = st.items.slice(0, MAX).map(i => (own ? '' : `${pointerLabel(ex.deal, i.pointer)}: `) + (i.note ?? NO_NOTE))
+  const tip = (own ? '' : `${st.items.length} value${st.items.length === 1 ? '' : 's'}. `) + lines.join('; ')
+    + (st.items.length > MAX ? `; and ${st.items.length - MAX} more` : '')
+  return (
+    <span className="rv-ev__marker rv-linkstate" tabIndex={0} aria-describedby={tipId} title={tip} data-testid="link-status">
+      <StatusPill tone={failed ? 'warn' : 'neutral'} size="sm">{failed ? 'Link not verified' : 'Not verifiable'}</StatusPill>
+      <span role="tooltip" id={tipId} className="rv-ev__tip">{tip}</span>
+    </span>
+  )
+}
+
+/** Page link(s) for a value or a row; "computed" with a link to the primary input for a derived value; "template
+ * value" for a template constant; "from published <period>" for months carried from an earlier publication. */
 export function SourceRef({ ex, pointer, label, onOpen }: { ex: Extraction; pointer: string; label: string; onOpen: Open }) {
   const p = provenance(ex, pointer)
   if (p.kind === 'carried') return <span className="rv-carried">{p.label}</span>
   if (p.kind === 'none') return <span className="rv-carried">no source</span>
+  const mark = <LinkStatusMark ex={ex} pointer={pointer} />
+  if (p.kind === 'template') return <span className="rv-src rv-src--note">{mark}<span className="rv-carried">template value</span></span>
+  if (p.kind === 'derived') {
+    const { page, box, raw } = p
+    const names = p.inputs.map(i => pointerLabel(ex.deal, i))
+    const caption = names.length === 0 ? `${label} · computed`
+      : `${label} · computed from ${names[0]}${names.length > 1 ? `; other inputs: ${names.slice(1).join(', ')}` : ''}`
+    return (
+      <span className="rv-src rv-src--note">
+        {mark}
+        <span className="rv-carried">computed</span>
+        {page != null && (
+          <button type="button" className="rv-srclink" title={names.length ? `Computed from ${names[0]}` : raw}
+            aria-label={`p. ${page}: ${label}, computed, open the page of its primary input`}
+            onClick={() => onOpen({ page, boxes: box ? [box] : [], tone: 'source', caption, raw, outlined: 'the primary input this value is computed from' })}>
+            <span className="rv-srclink__chip">p. {page}</span>
+          </button>
+        )}
+      </span>
+    )
+  }
   return (
     <span className="rv-src">
+      {mark}
       {p.pages.map(({ page, source, pointer: ptr }) => (
         <button key={page} type="button" className="rv-srclink" title={source.raw_text}
           aria-label={`p. ${page}: ${label}, open source page`}

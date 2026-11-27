@@ -13,7 +13,8 @@ const ex = extractionFx as unknown as Extraction
 
 describe('rule titles from contracts/rules.yaml', () => {
   it('reads every rule id with its title', () => {
-    expect(Object.keys(RULE_TITLES)).toHaveLength(22)
+    expect(Object.keys(RULE_TITLES)).toHaveLength(23)
+    expect(RULE_TITLES.R23).toBe('Source links verified')
     expect(RULE_TITLES.R05).toBe('Tranche balance roll-forward')
     expect(RULE_TITLES.R14).toBe('Covenant thresholds equal the master record')
   })
@@ -40,9 +41,10 @@ describe('provenance', () => {
     expect(p.kind === 'pages' && p.pages.map(x => x.page)).toEqual([2])
   })
   it('collects the pages under a row', () => {
-    // The August roll-forward row reads page 2, its period label page 1 and its amounts page 4.
+    // The August roll-forward row reads page 2 and its amounts page 4. Its period label and currency split are not
+    // read cells (derived from the cover, template constants): since wave F they no longer add page 1 to the row.
     const p = provenance(ex, '/period_history/3')
-    expect(p.kind === 'pages' && p.pages.map(x => x.page)).toEqual([1, 2, 4])
+    expect(p.kind === 'pages' && p.pages.map(x => x.page)).toEqual([2, 4])
   })
   it('labels months carried from the last publication', () => {
     expect(provenance(ex, '/period_history/0')).toEqual({ kind: 'carried', label: 'from published Jul 2026' })

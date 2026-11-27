@@ -4,6 +4,8 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { Dialog, Button, Field, Input, Select, Textarea, FileDrop, fileMatchesAccept, ToastProvider, useToast, TOAST_DURATION } from '..'
 
 describe('Field', () => {
@@ -74,6 +76,21 @@ describe('Dialog', () => {
     fireEvent.mouseDown(screen.getByTestId('dialog-backdrop'))
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  it('size xl is the near-full-window dialog; the other sizes keep their classes', () => {
+    const { rerender } = render(<Dialog open onClose={() => {}} title="T" size="xl">x</Dialog>)
+    expect(screen.getByRole('dialog').className).toContain('ds-dialog--xl')
+    rerender(<Dialog open onClose={() => {}} title="T" size="lg">x</Dialog>)
+    expect(screen.getByRole('dialog').className).toBe('ds-dialog ds-dialog--lg')
+    rerender(<Dialog open onClose={() => {}} title="T">x</Dialog>)
+    expect(screen.getByRole('dialog').className).toBe('ds-dialog')
+    // Read from disk: vitest stubs CSS imports.
+    const css = readFileSync(resolve(process.cwd(), 'src/design/components/components.css'), 'utf8')
+    const xl = /\.ds-dialog--xl \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(xl).toContain('96vw')
+    expect(xl).toContain('92vh')
+    expect(/\.ds-dialog--xl \.ds-dialog__body \{[^}]*min-height: 0/.test(css)).toBe(true)
   })
 })
 

@@ -99,6 +99,7 @@ function Library({ regenOpen, onRegenClose, admin }: { regenOpen: boolean; onReg
         empty={{ title: program || deal ? 'No published reports match' : 'No published reports yet', message: 'Approved reports appear here once published.' }} />
       {admin && <RegenerateDialog open={regenOpen} onClose={onRegenClose} programs={programs} />}
       {admin && correcting && <CorrectionDialog upload={correcting} open title={`${dealName(correcting.deal_slug)} · ${formatPeriod(correcting.collection_period)}`}
+        names={{ deal: dealName(correcting.deal_slug), program: programName(correcting.program_slug) }}
         onClose={() => setCorrecting(null)} onDone={() => { list.reload() }} />}
     </div>
   )
