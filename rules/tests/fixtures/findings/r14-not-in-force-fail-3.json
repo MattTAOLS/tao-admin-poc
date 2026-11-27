@@ -21,7 +21,8 @@
     "legal_ref": "SLFA 9.1(f)",
     "description": "Has the Delinquency Ratio at any time exceeded 3.5%?",
     "period": "2025-12",
-    "kind": "ceiling"
+    "kind": "ceiling",
+    "page_from": "section"
   },
   "resolution": null
 }

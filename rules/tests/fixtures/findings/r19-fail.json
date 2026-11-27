@@ -22,7 +22,8 @@
     "prior_status": "WATCH",
     "status": "OK",
     "value": 0.0179,
-    "prior_value": 0.0182
+    "prior_value": 0.0182,
+    "page_from": "section"
   },
   "resolution": null
 }

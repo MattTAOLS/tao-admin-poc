@@ -21,7 +21,8 @@
     "legal_ref": "SLFA 9.1(d)",
     "description": "Has the Rolling Three Month Loss Ratio exceeded 3.50%?",
     "period": "2025-12",
-    "kind": "ceiling"
+    "kind": "ceiling",
+    "page_from": "section"
   },
   "resolution": null
 }

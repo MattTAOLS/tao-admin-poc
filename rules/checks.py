@@ -862,3 +862,25 @@ def status_changed(rule, ex, ctx, tol):
             out.append(finding(rule, _uid(ex), our_value=p["status"], report_value=c["status"], unit="text", fields=[f"/covenants/{i}/status", "prior:/covenants"],
                                context={"legal_ref": c.get("legal_ref"), "prior_status": p["status"], "status": c["status"], "value": c.get("current_value"), "prior_value": p.get("current_value")}))
     return out
+
+# ---------- R23 ----------
+def source_links_verified(rule, ex, ctx, tol):
+    """The extraction reads every source link back from the page (worker/extract/verify.py): the text inside a
+    value's box must parse to the stored value, the value must sit on a page of its own section, and a derived
+    value's inputs must verify. One review finding lists the links that failed (sources[ptr].verified is false).
+    Nothing when none failed, and nothing for an extraction from before wave F (no source carries `verified`).
+    Not-verifiable links (no text layer, no box) are counted in meta.source_links, not raised here."""
+    sources = {p: s for p, s in (ex.get("sources") or {}).items() if isinstance(s, dict)}
+    if not any("verified" in s for s in sources.values()): return []
+    failed = [(p, s) for p, s in sources.items() if s.get("verified") is False]
+    if not failed: return []
+    totals = (ex.get("meta") or {}).get("source_links") or {}
+    checked = totals.get("checked") if _num(totals.get("checked")) and totals.get("checked") >= len(failed) \
+        else sum(1 for s in sources.values() if "verified" in s and s.get("kind") != "template")
+    listed = failed[:int((rule.get("params") or {}).get("max_listed") or 20)]
+    failures = [{"pointer": p, "page": s.get("page"), "stored_value": _get(ex.get("deal") or {}, p) if p.startswith("/") else None,
+                 "read_back": s.get("read_back"), "note": s.get("verify_note")} for p, s in listed]
+    p0, s0 = failed[0]
+    first = f"{p0} on page {s0.get('page')}" + (f" ({s0['verify_note']})" if s0.get("verify_note") else "")
+    return [finding(rule, _uid(ex), fields=[p for p, _ in listed], source_page=s0.get("page"),
+                    context={"failed": len(failed), "checked": checked, "first": first, "failures": failures, "not_listed": len(failed) - len(listed)})]

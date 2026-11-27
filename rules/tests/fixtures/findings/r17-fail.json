@@ -20,7 +20,8 @@
     "legal_ref": "SLFA 9.1 (e)",
     "metric": "delinquency_ratio",
     "basis": "ratio history Jul-26",
-    "description": "Has the Delinquency Ratio exceeded 3.50%?"
+    "description": "Has the Delinquency Ratio exceeded 3.50%?",
+    "page_from": "section"
   },
   "resolution": null,
   "targets": [

@@ -35,7 +35,8 @@
         }
       ]
     },
-    "master_source": "SLFA 2022-12-09, as printed on page 14 of the 2026-08 report; UNVERIFIED against the executed agreement"
+    "master_source": "SLFA 2022-12-09, as printed on page 14 of the 2026-08 report; UNVERIFIED against the executed agreement",
+    "page_from": "section"
   },
   "resolution": null
 }

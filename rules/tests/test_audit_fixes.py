@@ -195,4 +195,6 @@ def test_m6_page_of_and_resolve():
     assert resolve_source_page({"source_page": 12, "fields": ["prior:/x", "/cnl_by_period/2"]}, rule, ex) == 17
     assert resolve_source_page({"source_page": 12, "targets": ["/covenants/1/threshold"], "fields": ["/cnl_by_period/2"]}, rule, ex) == 18
     assert resolve_source_page({"source_page": 3, "fields": ["/cnl_by_period/2"]}, rule, ex) == 3       # the check set its own page
-    assert resolve_source_page({"source_page": 12, "fields": ["master:/x"]}, rule, ex) == 12
+    # nothing read: the hint is an F-PIL page number, so it stands on an F-PIL extraction only (wave F)
+    assert resolve_source_page({"source_page": 12, "fields": ["master:/x"]}, rule, ex) is None
+    assert resolve_source_page({"source_page": 12, "fields": ["master:/x"]}, rule, {**ex, "meta": {"template_id": "fpil-2.0-settrep-v1"}}) == 12

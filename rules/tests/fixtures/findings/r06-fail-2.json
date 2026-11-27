@@ -22,7 +22,8 @@
     "opening": 665.0,
     "closing": 656.0,
     "net_decrease": 9.0,
-    "movers_decrease": 10.0
+    "movers_decrease": 10.0,
+    "page_from": "section"
   },
   "resolution": null
 }

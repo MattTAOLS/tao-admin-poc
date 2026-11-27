@@ -27,7 +27,8 @@
     "days_61_90": 136458.29,
     "written_off": 12828.67,
     "aging_page": 11,
-    "tranche_page": 2
+    "tranche_page": 2,
+    "page_from": "section"
   },
   "resolution": null,
   "targets": [

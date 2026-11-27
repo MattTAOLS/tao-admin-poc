@@ -19,7 +19,8 @@
   "context": {
     "count": 1,
     "missing": "/tranche_balance/closing",
-    "period": "August 2026"
+    "period": "August 2026",
+    "page_from": "section"
   },
   "resolution": null
 }

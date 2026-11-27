@@ -20,7 +20,8 @@
   "source_page": null,
   "context": {
     "report_deal": "F-PIL 2.0 - Moneda Capital Corp. / f-pil-2-0-moneda-capital-corp",
-    "selected_deal": "f-pil-2-0-stride-capital"
+    "selected_deal": "f-pil-2-0-stride-capital",
+    "page_from": null
   },
   "resolution": null
 }

@@ -26,7 +26,8 @@
     "ratio_ours": 0.032988,
     "base": 24235432.02,
     "actual_recoveries": 2252563.34,
-    "estimated_recoveries": 591744.43
+    "estimated_recoveries": 591744.43,
+    "page_from": "section"
   },
   "resolution": null,
   "targets": [

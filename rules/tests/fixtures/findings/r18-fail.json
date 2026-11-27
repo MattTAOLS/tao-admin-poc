@@ -22,7 +22,8 @@
     "threshold": 0.035,
     "kind": "ceiling",
     "watch_buffer_pct": 0.1,
-    "description": "Has the Borrower failed at any time to maintain a CNL Ratio, measured on annual origination, of less than or equal to 3.50%?"
+    "description": "Has the Borrower failed at any time to maintain a CNL Ratio, measured on annual origination, of less than or equal to 3.50%?",
+    "page_from": "section"
   },
   "resolution": null
 }
