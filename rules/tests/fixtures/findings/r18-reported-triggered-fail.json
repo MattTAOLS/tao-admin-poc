@@ -24,7 +24,8 @@
     "kind": "floor",
     "status": "OK",
     "watch_buffer_pct": 0.1,
-    "description": "Following the first anniversary of the SLFA, has the borrower failed to maintain an Interest Coverage Ratio of at least 1.1:1?"
+    "description": "Following the first anniversary of the SLFA, has the borrower failed to maintain an Interest Coverage Ratio of at least 1.1:1?",
+    "page_from": "section"
   },
   "resolution": null
 }

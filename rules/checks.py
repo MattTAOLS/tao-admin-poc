@@ -552,16 +552,16 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
             out.append(finding(rule, _uid(ex), our_value=pcc, report_value=oc, difference=oc - pcc, tolerance=tol["count"], unit="count", fields=["/contracts/opening", "prior:/contracts/closing"], context=c))
     # restatements: months both reports print
     prior_ph = {period_key(r.get("collection_period") or r.get("period")): r for r in p.get("period_history") or []}
-    for r in d.get("period_history") or []:
+    for n, r in enumerate(d.get("period_history") or []):
         k = period_key(r.get("collection_period") or r.get("period")); pr = prior_ph.get(k)
         if not pr or k == period_key(d.get("collection_period")): continue
         for f in _PH_FIELDS:
             a, b = r.get(f), pr.get(f)
             t = tol["count"] if "contracts" in f else tol["currency"]
             if _num(a) and _num(b) and not near(a, b, t):
-                out.append(_restatement(rule, ex, k, f"period_history.{f}", b, a, t, "count" if "contracts" in f else "currency", p))
+                out.append(_restatement(rule, ex, k, f"period_history.{f}", b, a, t, "count" if "contracts" in f else "currency", p, f"/period_history/{n}/{f}"))
     prior_rh = {period_key(r.get("month")): r for r in p.get("ratio_history") or []}
-    for r in d.get("ratio_history") or []:
+    for n, r in enumerate(d.get("ratio_history") or []):
         k = period_key(r.get("month")); pr = prior_rh.get(k)
         if not pr: continue
         for f, a in r.items():
@@ -569,12 +569,16 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
             if f == "month" or not (_num(a) and _num(b)): continue
             unit = "currency" if f == "total_equity" else ("percent_points" if f.endswith("_pct") else "ratio")
             t = tol[unit]
-            if not near(a, b, t): out.append(_restatement(rule, ex, k, f"ratio_history.{f}", b, a, t, unit, p))
+            if not near(a, b, t): out.append(_restatement(rule, ex, k, f"ratio_history.{f}", b, a, t, unit, p, f"/ratio_history/{n}/{f}"))
     return out
 
-def _restatement(rule, ex, month, field, prior_value, value, t, unit, prior):
+def _restatement(rule, ex, month, field, prior_value, value, t, unit, prior, pointer):
+    """`pointer`: the restated cell itself, in context.pointer, so the finding's page is that cell's (wave F). `fields`
+    stays the tables: it is part of a finding's identity across re-runs (api review.finding_key), and a row's index
+    moves when history is chained."""
     return finding(rule, _uid(ex), our_value=prior_value, report_value=value, difference=_r(value - prior_value, 6), tolerance=t, unit=unit, fields=["/period_history", "/ratio_history", "prior:/period_history"],
-                   context={"month": month, "field": field, "prior_value": prior_value, "value": value, "prior_period": prior.get("collection_period"), "restatement": True},
+                   context={"month": month, "field": field, "prior_value": prior_value, "value": value, "prior_period": prior.get("collection_period"), "restatement": True,
+                            "pointer": pointer},
                    message="Restatement: {field} for {month} was {prior_value} in the published {prior_period} report; this report says {value}")
 
 # ---------- R12 ----------
@@ -862,3 +866,25 @@ def status_changed(rule, ex, ctx, tol):
             out.append(finding(rule, _uid(ex), our_value=p["status"], report_value=c["status"], unit="text", fields=[f"/covenants/{i}/status", "prior:/covenants"],
                                context={"legal_ref": c.get("legal_ref"), "prior_status": p["status"], "status": c["status"], "value": c.get("current_value"), "prior_value": p.get("current_value")}))
     return out
+
+# ---------- R23 ----------
+def source_links_verified(rule, ex, ctx, tol):
+    """The extraction reads every source link back from the page (worker/extract/verify.py): the text inside a
+    value's box must parse to the stored value, the value must sit on a page of its own section, and a derived
+    value's inputs must verify. One review finding lists the links that failed (sources[ptr].verified is false).
+    Nothing when none failed, and nothing for an extraction from before wave F (no source carries `verified`).
+    Not-verifiable links (no text layer, no box) are counted in meta.source_links, not raised here."""
+    sources = {p: s for p, s in (ex.get("sources") or {}).items() if isinstance(s, dict)}
+    if not any("verified" in s for s in sources.values()): return []
+    failed = [(p, s) for p, s in sources.items() if s.get("verified") is False]
+    if not failed: return []
+    totals = (ex.get("meta") or {}).get("source_links") or {}
+    checked = totals.get("checked") if _num(totals.get("checked")) and totals.get("checked") >= len(failed) \
+        else sum(1 for s in sources.values() if "verified" in s and s.get("kind") != "template")
+    listed = failed[:int((rule.get("params") or {}).get("max_listed") or 20)]
+    failures = [{"pointer": p, "page": s.get("page"), "stored_value": _get(ex.get("deal") or {}, p) if p.startswith("/") else None,
+                 "read_back": s.get("read_back"), "note": s.get("verify_note")} for p, s in listed]
+    p0, s0 = failed[0]
+    first = f"{p0} on page {s0.get('page')}" + (f" ({s0['verify_note']})" if s0.get("verify_note") else "")
+    return [finding(rule, _uid(ex), fields=[p for p, _ in listed], source_page=s0.get("page"),
+                    context={"failed": len(failed), "checked": checked, "first": first, "failures": failures, "not_listed": len(failed) - len(listed)})]

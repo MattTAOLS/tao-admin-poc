@@ -67,7 +67,8 @@ def upload_for(d):
     return {"deal_slug": deal["slug"], "deal_name": deal["name"], "collection_period": "2026-08" if d["collection_period"] == "August 2026" else "2026-07"}
 
 # rule -> (source deal, context builder(deal) -> dict of Context kwargs, meta overrides, fail change)
-# A change is {"target": "deal" | "context" | "meta", "path": JSON pointer, "value": new value}.
+# A change is {"target": "deal" | "context" | "meta", "path": JSON pointer, "value": new value}, or for a rule that
+# reads provenance {"target": "sources", "path": the deal pointer whose source changes, "value": the changed fields}.
 SPECS = {
     "R01": (MONEDA, lambda d: {}, {}, {"target": "deal", "path": "/tranche_balance/closing", "value": None, "why": "closing balance not found on page 2"}),
     "R02": (FINLOC, lambda d: {"master": master_for(d["deal_slug"])}, {}, {"target": "deal", "path": "/currency", "value": "USD", "why": "report currency read as USD; facility is CAD"}),
@@ -88,6 +89,30 @@ SPECS = {
     "R17": (MONEDA, lambda d: {}, {}, {"target": "deal", "path": "/covenants/2/current_value", "value": 0.0197, "why": "delinquency ratio 1.79% transposed to 1.97%"}),
     "R18": (MONEDA, lambda d: {}, {}, {"target": "deal", "path": "/covenants/3/status", "value": "OK", "why": "CNL 3.30% vs 3.50% is inside the 10% watch buffer"}),
     "R19": (MONEDA, lambda d: {}, {}, {"target": "deal", "path": "/prior_covenants/2/status", "value": "WATCH", "why": "delinquency was WATCH last period; OK now"}),
+    # R23 reads the provenance, not the deal: the change is to one source (SOURCES below), the link of the closing
+    # balance sitting on the opening-balance cell, as the extraction's read-back would record it.
+    "R23": (MONEDA, lambda d: {}, {}, {"target": "sources", "path": "/tranche_balance/closing",
+                                       "value": {"bbox": [427.41, 582.84, 485.7, 592.84], "read_back": "15,792,784.34", "verified": False,
+                                                 "verify_note": "box reads '15,792,784.34', stored value is 15019971.52"},
+                                       "why": "the closing balance's link lands on the opening-balance cell (column b, not column k)"}),
+}
+
+# rule -> the `sources` its fixtures run with. Real provenance: these four entries are what the extraction of the
+# Moneda 2026-08 SetRep writes for page 2 (worker/extract, wave F), copied as they are.
+SOURCES = {
+    "R23": {
+        "/tranche_balance/opening": {"page": 2, "bbox": [427.41, 582.84, 485.7, 592.84], "raw_text": "15,792,784.34", "confidence": 1.0, "pass": 1, "kind": "read",
+                                     "read_back": "15,792,784.34", "verified": True, "verify_note": None,
+                                     "column_header": "b Opening Funded Finance Contracts Net Present Value"},
+        "/tranche_balance/closing": {"page": 2, "bbox": [1206.42, 582.84, 1264.71, 592.84], "raw_text": "15,019,971.52", "confidence": 1.0, "pass": 1, "kind": "read",
+                                     "read_back": "15,019,971.52", "verified": True, "verify_note": None,
+                                     "column_header": "= (b-c-d-e-i) Closing Funded Finance Contracts Present Value"},
+        "/tranche_balance/change_abs": {"page": 2, "bbox": [1206.42, 582.84, 1264.71, 592.84], "raw_text": "derived: closing - opening from [15,019,971.52, 15,792,784.34]",
+                                        "confidence": 1.0, "pass": 1, "kind": "derived", "derived_from": ["/tranche_balance/closing", "/tranche_balance/opening"],
+                                        "read_back": None, "verified": True, "verify_note": None},
+        "/watch_buffer_pct": {"page": None, "bbox": None, "raw_text": "template: derived.watch_buffer_pct", "confidence": 1.0, "pass": 1, "kind": "template",
+                              "read_back": None, "verified": None, "verify_note": "template value"},
+    },
 }
 
 # name -> (rule, source deal, context builder, meta overrides, pass changes, fail changes)
@@ -155,12 +180,15 @@ def set_ptr(obj, ptr, value):
 def build(name, case):
     rule_id, src, ctx_fn, meta_over, pass_changes, fail_changes = spec(name)
     deal = load_deal(src); meta = {**META, **meta_over}; context = ctx_fn(deal)
+    sources = copy.deepcopy(SOURCES.get(rule_id) or {})
     changes = fail_changes if case == "fail" else pass_changes
     for change in changes:
+        if change["target"] == "sources":   # `path` is the deal pointer whose source changes; `value` the fields that change
+            sources[change["path"]].update(copy.deepcopy(change["value"])); continue
         target = {"deal": deal, "context": context, "meta": meta}[change["target"]]
         set_ptr(target, change["path"], copy.deepcopy(change["value"]))
     return {"rule_id": rule_id, "name": name, "case": case, "source": f"docs/dashboard-json/{src}", "changes": changes,
-            "meta": meta, "context": context, "deal": deal}
+            "meta": meta, "context": context, "deal": deal, **({"sources": sources} if sources else {})}
 
 def context_of(fx):
     c = dict(fx["context"])
@@ -168,7 +196,7 @@ def context_of(fx):
     return Context(**c)
 
 def evaluate(fx):
-    return run({"meta": fx["meta"], "deal": fx["deal"], "sources": {}}, context_of(fx), only={fx["rule_id"]})
+    return run({"meta": fx["meta"], "deal": fx["deal"], "sources": fx.get("sources") or {}}, context_of(fx), only={fx["rule_id"]})
 
 def frozen(f, name, i=0):
     seed_ = f"{f['rule_id']}/{i}" if name == f["rule_id"].lower() else f"{name}/{i}"

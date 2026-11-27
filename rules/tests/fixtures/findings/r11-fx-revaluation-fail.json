@@ -53,7 +53,8 @@
     "currency": "USD",
     "native_opening": 2630989.86,
     "native_prior_closing": 2630348.33,
-    "native_difference": 641.53
+    "native_difference": 641.53,
+    "page_from": "section"
   },
   "resolution": null
 }

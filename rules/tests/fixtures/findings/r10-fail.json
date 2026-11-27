@@ -21,7 +21,8 @@
     "metric": "Enhancement %",
     "enhancement_amount": 957208.59,
     "base": 7112902.11,
-    "base_name": "tranche amount"
+    "base_name": "tranche amount",
+    "page_from": "section"
   },
   "resolution": null,
   "targets": [

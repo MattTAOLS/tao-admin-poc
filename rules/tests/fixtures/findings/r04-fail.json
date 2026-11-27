@@ -18,7 +18,8 @@
   "unit": "months",
   "source_page": null,
   "context": {
-    "detail": "Settlement date 2026-10-07 is not in the collection month 2026-08 or the month after"
+    "detail": "Settlement date 2026-10-07 is not in the collection month 2026-08 or the month after",
+    "page_from": null
   },
   "resolution": null
 }

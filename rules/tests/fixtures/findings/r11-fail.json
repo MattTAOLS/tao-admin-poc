@@ -50,7 +50,8 @@
       21
     ],
     "explained_by_new_tranches": 0,
-    "prior_period": "July 2026"
+    "prior_period": "July 2026",
+    "page_from": "section"
   },
   "resolution": null
 }

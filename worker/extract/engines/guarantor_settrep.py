@@ -18,10 +18,11 @@ import re
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from .. import mapper
 from ..derive import Series, _month_key, _prev_mon_yy, _prev_month, _status, _trend, _ym, parse_long_date, slugify
 from ..mapper import F, Doc, Parsed, parse_cover
 from ..parse import DASHES, Cell, _edge, align_columns, cells, is_month, is_number, parse_number, row_cells
-from ..provenance import Recorder
+from ..provenance import Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, Token, norm
 
 log = logging.getLogger("extract.guarantor")
@@ -397,7 +398,10 @@ def parse_aggregate(doc: Doc, tpl: dict, out: Parsed):
     hit = doc.find(rsec["heading"], page.number)
     if hit:
         for r in _month_table(_lines_after(hit[0], rsec["heading"]), rsec["pick"], hit[0].number, "rvl", out):
-            out.borrower.setdefault(r.pop("month").value, {}).update(r)
+            mf = r.pop("month")
+            got = out.borrower.setdefault(mf.value, {})
+            got.setdefault("_bmonth", mf)
+            got.update(r)
 
 
 def parse_cnl(doc: Doc, tpl: dict, out: Parsed):
@@ -436,7 +440,10 @@ def parse_borrower(doc: Doc, tpl: dict, out: Parsed):
         others = [re.compile(o["heading"]) for o in sec["tables"] if o is not t]
         stop = next((i for i, l in enumerate(lines) if any(o.search(norm(l.text)) for o in others)), len(lines))
         for r in _month_table(lines[:stop], t["pick"], page.number, "borrower_ratios", out):
-            out.borrower.setdefault(r.pop("month").value, {}).update(r)
+            mf = r.pop("month")
+            got = out.borrower.setdefault(mf.value, {})
+            got.setdefault("_bmonth", mf)
+            got.update(r)
 
 
 def parse_tests(doc: Doc, tpl: dict, out: Parsed):
@@ -475,22 +482,23 @@ def parse_tests(doc: Doc, tpl: dict, out: Parsed):
                     ref = fmt.format(**a.groupdict())
                     break
             desc = m["desc"].strip()
-            raw = l.text
-            if prefix:   # a description printed above its reference line
-                desc, raw = f"{prefix[0]} {desc}", prefix[1] + "\n" + raw
+            raw, box = l.text, l.bbox
+            if prefix:   # a description printed above its reference line: the test's box takes those lines in
+                desc, raw, box = f"{prefix[0]} {desc}", prefix[1] + "\n" + raw, mapper.union_bbox(prefix[2], box)
             cur = {"ref": ref, "desc": desc, "answer": m["answer"].upper(), "category": category,
-                   "conditional": [], "page": page.number, "bbox": l.bbox, "raw": raw}
+                   "conditional": [], "page": page.number, "bbox": box, "raw": raw}
             out.tests.append(cur)
             prefix = None
             continue
         if cur is not None and not cur["desc"].endswith("?"):
             a = arx.match(text)
             cur["desc"] = f"{cur['desc']} {text}"     # wrapped description line
-            cur["raw"] += "\n" + l.text
+            mapper.grow_line(cur, l)
             if a and cur["answer"] is None:
                 cur["answer"] = a["answer"].upper()
         else:
-            prefix = (text, l.text) if prefix is None else (f"{prefix[0]} {text}", prefix[1] + "\n" + l.text)
+            prefix = (text, l.text, l.bbox) if prefix is None else \
+                (f"{prefix[0]} {text}", prefix[1] + "\n" + l.text, mapper.union_bbox(prefix[2], l.bbox))
     if not out.tests:
         out.unplaced.append(("quantitative_tests", "rows", page.number))
 
@@ -529,9 +537,7 @@ class _W:
             self.rec.read(p, f)
 
     def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = ()):
-        ins = _ins(inputs)
-        for p in ([ptrs] if isinstance(ptrs, str) else ptrs):
-            self.rec.derived(p, value, formula, ins)
+        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs))
 
 
 def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool = False) -> dict:
@@ -732,7 +738,7 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
         rec.empty("/ratio_history")
         for i, m in enumerate(s.months):
             row = s.rows[m]
-            mf = row.get("_month") or next(iter(v for v in row.values() if isinstance(v, F)))
+            mf = row.get("_month") or row.get("_bmonth") or next(iter(v for v in row.values() if isinstance(v, F)))
             rec.read(f"/ratio_history/{i}/month", F(m, mf.page, m, mf.bbox if mf.value == m else None))
             for key, series in tpl["ratio_history_fields"].items():
                 if series in row:
@@ -765,14 +771,14 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                 for k, v in c.items():
                     f = srcs.get(k)
                     if isinstance(f, F):
-                        rec.read(f"/{name}/{i}/{k}", f)
+                        rec.read(f"/{name}/{i}/{k}", f, measured=(k == "current_value"))
                     else:
-                        rec.derived(f"/{name}/{i}/{k}", v, f"{k} per covenant rules ({tid})", srcs.get("_inputs", []))
+                        rec.derived(f"/{name}/{i}/{k}", v, f"{k} per covenant rules ({tid})", covenant_inputs(k, srcs.get("_inputs", [])))
         counts = {"BREACH": 0, "WATCH": 0, "OK": 0, "AVAILABLE": 0}
         for c, _ in covs:
             if c["status"] in counts:
                 counts[c["status"]] += 1
-        ins = [x for _, sr in covs for x in sr.get("_inputs", [])][:1]
+        ins = covenant_lines(covs)
         for k, v in counts.items():
             rec.derived(f"/covenant_summary/{k}", v, f"count of covenants with status {k}", ins)
         rec.derived("/worst_status", "BREACH" if counts["BREACH"] else "WATCH" if counts["WATCH"] else "OK",
@@ -895,7 +901,8 @@ def _context(p: Parsed) -> dict:
             diffs.append((cl.value - rq.value, cl, rq))
     if diffs:
         d, cl, rq = min(diffs, key=lambda x: x[0])
-        ctx["tranche_differential"] = F(d, cl.page, f"derived: closing {cl.raw} - required {rq.raw}", None)
+        ctx["tranche_differential"] = F(d, cl.page, f"closing {cl.raw} - required {rq.raw}", cl.bbox, inputs=[cl, rq], op="a-b",
+                                        note="closing - required: the smallest difference in the Required Tranche Balance table")
     return ctx
 
 

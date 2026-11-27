@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from .mapper import F, Parsed
-from .provenance import Recorder
+from .provenance import Recorder, covenant_inputs, covenant_lines
 from .status import status as _status      # one covenant-status function for every engine and rule R18
 from .text import norm
 
@@ -366,14 +366,14 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                     ptr = f"/{name}/{i}/{k}"
                     f = srcs.get(k)
                     if isinstance(f, F):
-                        rec.read(ptr, f)
+                        rec.read(ptr, f, measured=(k == "current_value"))
                     else:
-                        rec.derived(ptr, v, f"{k} per covenant rules ({tid})", srcs.get("_inputs", []))
+                        rec.derived(ptr, v, f"{k} per covenant rules ({tid})", covenant_inputs(k, srcs.get("_inputs", [])))
         counts = {"BREACH": 0, "WATCH": 0, "OK": 0, "AVAILABLE": 0}
         for c, _ in covs:
             if c["status"] in counts:       # a covenant with no status (value not read) is in none of the counts
                 counts[c["status"]] += 1
-        ins = [x for _, sr in covs for x in sr.get("_inputs", [])][:1]
+        ins = covenant_lines(covs)
         for k, v in counts.items():
             rec.derived(f"/covenant_summary/{k}", v, f"count of covenants with status {k}", ins)
         worst_status = "BREACH" if counts["BREACH"] else "WATCH" if counts["WATCH"] else "OK"

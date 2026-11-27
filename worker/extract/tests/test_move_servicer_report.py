@@ -116,7 +116,8 @@ def test_schema_provenance_and_layout():
         missing = [ptr for ptr, v in leaves(ex["deal"]) if v is not None and ptr not in ex["sources"]]
         assert missing == [], missing[:10]
         for s in ex["sources"].values():
-            assert s["page"] >= 1 and isinstance(s["raw_text"], str)
+            assert (s["page"] is None and s["kind"] == "template") or s["page"] >= 1      # a template constant has no page (wave F)
+            assert isinstance(s["raw_text"], str)
         # values read from a table carry a bbox and the printed text
         src = ex["sources"]["/period_history/0/charge_off"]
         assert src["page"] == 2 and src["bbox"] is not None

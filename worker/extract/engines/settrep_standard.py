@@ -23,7 +23,7 @@ from .. import mapper
 from ..derive import MONTHS, Series, _month_key, _prev_mon_yy, _prev_month, _status, _threshold, _trend, _ym, parse_long_date, slugify
 from ..mapper import F, Doc, Parsed, _all_numeric, _first_number_after, _pick_variant
 from ..parse import DASHES, Cell, _edge, cells, is_advance_date, is_month, is_number, row_cells
-from ..provenance import Recorder
+from ..provenance import Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, norm
 
 log = logging.getLogger("extract.settrep_standard")
@@ -482,9 +482,11 @@ def parse_cnl(doc: Doc, tpl: dict, out: Parsed):
             m = srx.fullmatch(" ".join(t.text for t in toks[k:]))
             if m and (k == 0 or toks[k].x0 > anchors[-1]):
                 st = toks[k:]
+                npt = len(m["period"].split())           # tokens of the period label; the range sits between it and the ratio
                 out.extra["cnl_summary"].append({
-                    "period": F(m["period"], page.number, m["period"], [st[0].x0, st[0].top, st[-1].x1, st[-1].bottom]),
-                    "range": F(re.sub(r"\s+", "", m["range"]), page.number, m["range"], None),
+                    "period": F(m["period"], page.number, m["period"], mapper.union_bbox(*[t.bbox for t in st[:npt]])),
+                    "range": F(re.sub(r"\s+", "", m["range"]), page.number, m["range"],
+                               mapper.union_bbox(*[t.bbox for t in st[npt:-1]])),
                     "ratio": F.of(cells([st[-1]])[0], page.number)})
                 toks = toks[:k]
                 break
@@ -549,11 +551,11 @@ def parse_tests(doc: Doc, tpl: dict, out: Parsed):
             continue
         if cur is not None and prx.match(t) and not re.match(r"^[A-Z]", cur["ref"]):
             cur["ref"] = f"{t} {cur['ref']}"
-            cur["raw"] += "\n" + l.text
+            mapper.grow_line(cur, l)
             continue
         if cur is not None and not t.startswith("*") and not re.fullmatch(r"\d+", t):
             cur["desc"] = f"{cur['desc']} {text}"     # wrapped description line
-            cur["raw"] += "\n" + l.text
+            mapper.grow_line(cur, l)
         else:
             cur = None
     if not out.tests:
@@ -591,9 +593,7 @@ class _W:
             self.rec.read(p, f)
 
     def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = ()):
-        ins = _ins(inputs)
-        for p in ([ptrs] if isinstance(ptrs, str) else ptrs):
-            self.rec.derived(p, value, formula, ins)
+        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs))
 
 
 def _source_file(name: str, tpl: dict) -> str:
@@ -828,7 +828,7 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
         months = [m for m in s.months if any(isinstance(v, F) for v in s.rows[m].values())]
         for i, m in enumerate(months):
             row = s.rows[m]
-            mf = row.get("_month") or next(iter(v for k, v in row.items() if isinstance(v, F)))
+            mf = row.get("_month") or row.get("_bmonth") or next(iter(v for k, v in row.items() if isinstance(v, F)))
             rec.read(f"/ratio_history/{i}/month", F(m, mf.page, m, mf.bbox if mf.value == m else None))
             for key, series in tpl["ratio_history_fields"].items():
                 if series in row:
@@ -859,14 +859,14 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                 for k, v in c.items():
                     f = srcs.get(k)
                     if isinstance(f, F):
-                        rec.read(f"/{name}/{i}/{k}", f)
+                        rec.read(f"/{name}/{i}/{k}", f, measured=(k == "current_value"))
                     else:
-                        rec.derived(f"/{name}/{i}/{k}", v, f"{k} per covenant rules ({tid})", srcs.get("_inputs", []))
+                        rec.derived(f"/{name}/{i}/{k}", v, f"{k} per covenant rules ({tid})", covenant_inputs(k, srcs.get("_inputs", [])))
         counts = {"BREACH": 0, "WATCH": 0, "OK": 0, "AVAILABLE": 0}
         for c, _ in covs:
             if c["status"] in counts:
                 counts[c["status"]] += 1
-        ins = [x for _, sr in covs for x in sr.get("_inputs", [])][:1]
+        ins = covenant_lines(covs)
         for k, v in counts.items():
             rec.derived(f"/covenant_summary/{k}", v, f"count of covenants with status {k}", ins)
         rec.derived("/worst_status", "BREACH" if counts["BREACH"] else "WATCH" if counts["WATCH"] else "OK",

@@ -31,7 +31,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
-from . import derive
+from . import derive, verify
 from .mapper import F, ModelFallback, Parsed, load_template, parse
 from .provenance import Recorder, leaves
 from .status import UNREAD_CONFIDENCE
@@ -267,6 +267,10 @@ def extract(pdf_path: str, template_id: str = DEFAULT_TEMPLATE, pages: Optional[
     rec = Recorder(pass_no)
     engine.build(p, rec, prior=prior, partial=False)
     _mark_unread_covenants(rec)
+    # wave F: name every derived value's inputs, then read every source link back from the page (verify.py)
+    rec.finalize(verify.section_pages(tpl, read))
+    full = {"meta": {}, "deal": rec.deal, "sources": rec.sources}
+    source_links = verify.verify(full, pdf_path, tpl, pages=read, values=rec.cell_values, ops=rec.ops)
 
     rp = p.cover.get("reporting_period")
     reporting_period = None
@@ -295,6 +299,7 @@ def extract(pdf_path: str, template_id: str = DEFAULT_TEMPLATE, pages: Optional[
         "notes": p.notes,
         "pages_without_text": no_text,
         "model_calls": model.calls,
+        "source_links": source_links,
     }
     if pages:
         meta["pages_reread"] = pages
@@ -302,8 +307,14 @@ def extract(pdf_path: str, template_id: str = DEFAULT_TEMPLATE, pages: Optional[
         keep = set(pages)
         deal_leaves = {ptr: v for ptr, v in leaves(rec.deal)
                        if ptr in rec.sources and rec.inputs.get(ptr, {rec.sources[ptr]["page"]}) <= keep}
-        return {"meta": meta, "deal": _nest(deal_leaves),
-                "sources": {k: v for k, v in rec.sources.items() if k in deal_leaves}}
+        kept = {k: v for k, v in rec.sources.items() if k in deal_leaves}
+        # cells read only as inputs of a kept derived value travel with it
+        for v in list(kept.values()):
+            for q in v.get("derived_from") or []:
+                if q.startswith(verify.INPUTS) and q in rec.sources:
+                    kept[q] = rec.sources[q]
+        meta["source_links"] = verify.summarize(kept)      # the totals of the patch; merge_patch recounts the whole
+        return {"meta": meta, "deal": _nest(deal_leaves), "sources": kept}
     return {"meta": meta, "deal": rec.deal, "sources": rec.sources}
 
 
@@ -321,12 +332,11 @@ def _mark_unread_covenants(rec: Recorder):
             ptr = f"/covenants/{i}/status"
             src = rec.sources.get(ptr)
             if src is None:      # an engine that writes a null without provenance: point at the covenant's own row
-                anchor = next((rec.sources[k] for k in (f"/covenants/{i}/description", f"/covenants/{i}/legal_ref") if k in rec.sources), None)
+                anchor = next((k for k in (f"/covenants/{i}/description", f"/covenants/{i}/legal_ref") if k in rec.sources), None)
                 if anchor is None:
                     continue
-                src = rec.sources[ptr] = {"page": anchor["page"], "bbox": None, "pass": rec.pass_no,
-                                          "raw_text": "derived: no status, the covenant's value or threshold was not read"}
-                rec.inputs[ptr] = {anchor["page"]}
+                rec.derived(ptr, None, "no status, the covenant's value or threshold was not read", [anchor])
+                src = rec.sources[ptr]
             src["confidence"] = min(src.get("confidence") or 1.0, UNREAD_CONFIDENCE)
     pages = set()
     for ptr, ins in rec.inputs.items():
@@ -383,7 +393,16 @@ def merge_patch(base: dict, patch: dict) -> dict:
             src += f"/{part}"
         return dst
 
+    def moved(src: dict) -> dict:
+        """The patch's source with its derived_from pointers translated to the base's rows."""
+        if not src.get("derived_from"):
+            return src
+        return {**src, "derived_from": [q if q.startswith(verify.INPUTS) else translate(q) for q in src["derived_from"]]}
+
     for ptr, src in patch.get("sources", {}).items():
+        if ptr.startswith(verify.INPUTS):
+            out["sources"][ptr] = src     # a cell read as an input: no deal leaf, the same pointer in both passes
+            continue
         found, v = _lookup(patch["deal"], ptr)
         if not found:
             continue
@@ -392,7 +411,7 @@ def merge_patch(base: dict, patch: dict) -> dict:
         if v is None and had and old is not None:
             continue                      # a re-read that found nothing does not erase what pass 1 read
         r._set(target, v)
-        out["sources"][target] = src
+        out["sources"][target] = moved(src)
     out["meta"]["pass"] = 2
     out["meta"]["pages_reread"] = patch["meta"].get("pages_reread", [])
     out["meta"]["extracted_at"] = patch["meta"]["extracted_at"]
@@ -403,6 +422,8 @@ def merge_patch(base: dict, patch: dict) -> dict:
         out["meta"]["unplaced"] = [u for u in out["meta"].get("unplaced") or [] if u in still]
     if "pages_without_text" in patch["meta"]:
         out["meta"]["pages_without_text"] = patch["meta"]["pages_without_text"]
+    if "source_links" in patch["meta"] or "source_links" in out["meta"]:
+        out["meta"]["source_links"] = verify.summarize(out["sources"])
     return out
 
 
