@@ -1915,3 +1915,35 @@ Built: Upload report shows the last report for the picked deal and suggests the 
 Checks on the merge: contracts 42 pass; rules 252; API 533 passed, 9 skipped; worker/validate 40; news 292; web 856
 passed, 17 skipped, tsc clean; extraction with EXTRACT_ALL=1 566 passed, 1 failed (the TLFC LP test named above). Not done: V-10 (e2e for the
 reported cases), demo screenshots, a run against the real API in a browser. Wave 2 (W2, W5) waits on decisions 1 to 3.
+
+## Lead: wave F part 2, merged on `integration/wave-f` (2026-11-27)
+
+Source: `docs/feedback/tao-admin-poc-tester-feedback_Brief_v3.md` section 6 (wave 2 items 1 and 3, and the rough
+edges from the first browser run). Not on `main`.
+
+### UI-Review: extracted values read like the SetRep (W2), correct on the page (W5)
+T-05: no value renders under another key's header (test over the real Finloc, Moneda and Dynamic objects). The
+label was the fault: three MOVE Trust layouts print one signed adjustment column, which the extraction splits into
+`charge_off` and `adjustment_increase`. Those two columns are now named per layout (`lib/labels.ts`,
+`LAYOUT_LABELS`, keyed by `meta.layout`): "Adjustment to portfolio (−)/(+)", "NBV adjustment (−)/(+)", "NPV
+adjustment" on F-PIL. The names come from the engine code and template comments; only the Finloc header
+("Adjustment to ...", pages 2 to 5) was checked against a PDF.
+Built: an optional Roll-forward column shows only when some month is non-zero, with "Not shown, no values in any
+month: ..." under the table; Contracts shows counts only and says "Opening equals the prior month's closing" when
+it does; Prior closing balance moved to Balances; Utilization removed from the covenant table; every table label
+in `lib/labels.ts`. Reports library > Correct a value is an `xl` dialog showing the published report with
+Correct… on each number, the search filters it, the request is unchanged. Finding cards no longer list
+`context.page_from` or `context.pointer`.
+Stubbed or open: a hidden zero column has no Edit control in review; e2e step 10b not re-run.
+
+### UI-Admin
+News runs list folds repeated errors ("... (3 times)", "5 problems (7 errors)"). Upload report shows "Newest period
+uploaded" by collection period and skips months that already have a live upload when suggesting the period.
+
+### Lead seams
+`review.css`: a value cell in a table stays on one line (the Edit control wrapped and put one row's numbers at
+different heights; tables scroll sideways a little more at 1440 px as a result).
+
+Checks on the merge: web 876 passed, 17 skipped, tsc clean (before the one-line CSS seam). Seen in a browser on
+the real stack: Finloc July review page, the Correct a value dialog on Dynamic June (a value picked, nothing
+sent), Upload report for Dynamic, the News runs list.

@@ -155,6 +155,8 @@
 /* T-05: in a table the control sits before the number, so every number ends flush right under its right-aligned
    header whether or not the row shows Edit. */
 .ds-table td .rv-ev > .rv-ev__ctl { order: -1; }
+/* One line per cell: a wrapped Edit control puts the numbers of one row at different heights. An edited cell may wrap. */
+.ds-table td .rv-ev:not(.rv-ev--edited) { flex-wrap: nowrap; white-space: nowrap; }
 .rv-tablenote { margin-top: 6px; }
 /* W5: the published report's Extracted values inside Correct a value. */
 .rv-pickpanel { max-height: 52vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--r-control); }
