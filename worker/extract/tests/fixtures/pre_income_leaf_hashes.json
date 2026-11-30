@@ -1,0 +1,194 @@
+{
+ "Dynamic Capital 1.0-SETTREP-202604.pdf": {
+  "leaves": 954,
+  "sha256": "e7b68eb13c406ad2e18d102ee4818f63acbfb0a0fc0456829a273fc35708e1a4"
+ },
+ "Dynamic Capital 1.0-SETTREP-202605.pdf": {
+  "leaves": 956,
+  "sha256": "ed759c38c937ad6c040a99581f94e3cb9c1527f80ee5b08eccec8c8b318f4aad"
+ },
+ "Dynamic Capital 1.0-SETTREP-202606.pdf": {
+  "leaves": 960,
+  "sha256": "40eb2c975d704a72f2027b56943587098c1937060ed84cacd1f1ea1aef63af9e"
+ },
+ "Dynamic Capital 1.0-SETTREP-202607.pdf": {
+  "leaves": 963,
+  "sha256": "370819f3db566ad4864d6b384abb23f58b172e3ecf3618962163ce0a6c71612f"
+ },
+ "Essex - 202604 - SETTREP.pdf": {
+  "leaves": 860,
+  "sha256": "30837bca3194ecc31d21085af9b8e789da6ac22946773c92e6d4ead2debef82b"
+ },
+ "Essex - 202605 - SETTREP.pdf": {
+  "leaves": 863,
+  "sha256": "ea3c496ae49eeb99f80f45a8a8394fd3d5904a42859376ab433af415f6372bf1"
+ },
+ "Essex - 202606 - SETTREP.pdf": {
+  "leaves": 866,
+  "sha256": "0b538b08341f86b8ea2b594b73969b442ef80c309a585bd178d0852192dc4409"
+ },
+ "Essex - 202607 - SETTREP.pdf": {
+  "leaves": 869,
+  "sha256": "01575dc73d4e8d1d968e5a41b9cc79710e70a43a013f133c00be0c4f5185148f"
+ },
+ "Finloc-202604-SETTREP.pdf": {
+  "leaves": 918,
+  "sha256": "9dc48f8ee17914608442fffd49a5f055f117aff87183a36e8db6d8e4566f19ec"
+ },
+ "Finloc-202605-SETTREP.pdf": {
+  "leaves": 918,
+  "sha256": "52b096e5ef715e61872a967ae0b463664c6d9fa15f84a154d70af8e559634886"
+ },
+ "Finloc-202606-SETTREP.pdf": {
+  "leaves": 918,
+  "sha256": "666a7c808e021e4265ea2599f91fede194a1910da4c95e4186d691d2cae81067"
+ },
+ "Finloc-202607-SETTREP.pdf": {
+  "leaves": 914,
+  "sha256": "6f0a287d2522393fc3b1bc055841b27a6721a456b7050fe871c24fced2d1ffb0"
+ },
+ "MOCLP - 202604 - Servicer Report.pdf": {
+  "leaves": 639,
+  "sha256": "de193d0baa4b679587715bd9c5aaaf966d3422b447d2fb4bdf81c1b8c446527f"
+ },
+ "MOCLP - 202605 - Servicer Report.pdf": {
+  "leaves": 639,
+  "sha256": "5ddc1f5b1cc4b7bd25cf7aa7767e55c78ea40dddf07b146e1859d4b5b0deb39e"
+ },
+ "MOCLP - 202606 - Servicer Report.pdf": {
+  "leaves": 660,
+  "sha256": "a9aab7190b4a50d3cf33199d93cd646c389e93e220e69974eaa3f77fc0a3b93b"
+ },
+ "MOCLP - 202607 - Servicer Report.pdf": {
+  "leaves": 660,
+  "sha256": "05887e52b81c95e6a4687cfa64b448eacb1aec231aaf07fd03b04f7fdfd00939"
+ },
+ "Moneda-202605 -SETTREP.pdf": {
+  "leaves": 616,
+  "sha256": "6f717d2d092be8035fc11e2a4468edb124cb8f912b42892e99733a05c670098f"
+ },
+ "Moneda-202606 -SETTREP.pdf": {
+  "leaves": 612,
+  "sha256": "a8685bc231f09e7e114eec07084d8c18889dccb9e93ab9e0cffca98872356576"
+ },
+ "Moneda-202607 -SETTREP.pdf": {
+  "leaves": 612,
+  "sha256": "481058b2370ff83b4e518965cb43d952934e5cb22e80f94ed3db336de5262cb8"
+ },
+ "Moneda-202608 -SETTREP.pdf": {
+  "leaves": 612,
+  "sha256": "cfcdfceb9af67903543c8f81ba1615065c459f76326be8057e439d6d43957661"
+ },
+ "Stride Capital - 202605 - SETTREP.pdf": {
+  "leaves": 422,
+  "sha256": "950872ecb711f1da81d8931a4ac5a7c9bc887e67355391fc57c5cd2ed42b32eb"
+ },
+ "Stride Capital - 202606 - SETTREP.pdf": {
+  "leaves": 422,
+  "sha256": "3c07e92f0a2be8b14a4259a5efa35a19ba1829dd6ac7353b01513fa77d480fbd"
+ },
+ "Stride Capital - 202607 - SETTREP.pdf": {
+  "leaves": 422,
+  "sha256": "514b2af4a13706c5546ae4457e84ae5ed3c57b02237e826d393cf8b575f7803f"
+ },
+ "Stride Capital - 202608 - SETTREP.pdf": {
+  "leaves": 422,
+  "sha256": "71d02ce7d95f4bfc89d9800df234d4962086dd46a9a41bdc8df489aa2bf30fa0"
+ },
+ "TLFC_LP-202604-SETTREP.pdf": {
+  "leaves": 1150,
+  "sha256": "e3cdf9630dc0354d2fabbc15cc120756045773026f6e89e0ed2a9a67dcdf093c"
+ },
+ "TLFC_LP-202605-SETTREP.pdf": {
+  "leaves": 1153,
+  "sha256": "549249959aa9ef08178c21f32fa8da0ab9c609658d9acc3159687c277319bb21"
+ },
+ "TLFC_LP-202606-SETTREP.pdf": {
+  "leaves": 1154,
+  "sha256": "2007c63030325cfe1f9583cd86c5dffb726be88fb1bb329e1cdb6f8913083070"
+ },
+ "TLFC_LP-202607-SETTREP.pdf": {
+  "leaves": 1156,
+  "sha256": "5ae924c2df11aec7b8af469e290df5e1309fea5073a855a29c95c1ca85900106"
+ },
+ "TLFC_Leases-202604-SETTREP.pdf": {
+  "leaves": 1076,
+  "sha256": "deb08cd93ad891c559a765d063e4ee984b954420cf34c087bcb24942340c2dd1"
+ },
+ "TLFC_Leases-202605-SETTREP.pdf": {
+  "leaves": 1076,
+  "sha256": "fafdd014098b612b496d5f5f9364e28b9f5be472d60bbf1cffe3ffa8d92d9729"
+ },
+ "TLFC_Leases-202606-SETTREP.pdf": {
+  "leaves": 1067,
+  "sha256": "abae6a76ebe786275e1d7c472474bdfac23fe6c1b8273efd07e4c7cc7fca4d0a"
+ },
+ "TLFC_Leases-202607-SETTREP.pdf": {
+  "leaves": 1082,
+  "sha256": "6f2a8b45ce2598650ee793d6c168b4190317718be8d85f5ccaa9b6db88e91fea"
+ },
+ "TLFC_Loans-202604-SETTREP.pdf": {
+  "leaves": 1006,
+  "sha256": "ec1acde43fdf5b0aebfe40ce5818f5abfb70199b393f3854ef07a04fc18ca4aa"
+ },
+ "TLFC_Loans-202605-SETTREP.pdf": {
+  "leaves": 1029,
+  "sha256": "7b1d318978beea2b1193121a5b3e3fa3b4ce979e16376f34b10f20a7fe9b5df4"
+ },
+ "TLFC_Loans-202606-SETTREP.pdf": {
+  "leaves": 1030,
+  "sha256": "1f5cf26bd4fbb4041e9d3c044ac254c69dfd261bfdc6aaaa38c2d10bc436a441"
+ },
+ "TLFC_Loans-202607-SETTREP.pdf": {
+  "leaves": 1029,
+  "sha256": "121735cfc5a7e816300ea306823d3cecd8a68aa4f5f0707b597ff191b8edc0a6"
+ },
+ "TPine - 202604 - SETTREP.pdf": {
+  "leaves": 616,
+  "sha256": "735c6dab379da3eb1ccd13fd143d498eaaf12bb5c038ceec50f1557c818dc27c"
+ },
+ "TPine - 202605 - SETTREP.pdf": {
+  "leaves": 616,
+  "sha256": "4b56bf100ec2f67f84694266547f18523423e037279b440f57acc0563d65e847"
+ },
+ "TPine - 202606 - SETTREP.pdf": {
+  "leaves": 624,
+  "sha256": "d0028f2c084d75ff74b6c0f0419e9d5539c08335728224b337683dcfd57dd15b"
+ },
+ "TPine - 202607 - SETTREP.pdf": {
+  "leaves": 616,
+  "sha256": "de5c7674cebba5009f2562b0b246f028aebd1fa24dd3bc796238aa577e59b4c4"
+ },
+ "Vault Rated - SETTREP 202604.pdf": {
+  "leaves": 655,
+  "sha256": "22b072df5f3df8b085ab95d8a81ff288ca288e100881d7c9762503a8760aae62"
+ },
+ "Vault Rated - SETTREP 202605.pdf": {
+  "leaves": 659,
+  "sha256": "527f81331c87ed75acb38ab80fd32b72cb0e3ce28dd9a7bde37deff292989af3"
+ },
+ "Vault Rated - SETTREP 202606.pdf": {
+  "leaves": 655,
+  "sha256": "de6b6ae3b4612c0d5692ce393c81f928ee00d2606b173c7bdbf9c8445ab69b6d"
+ },
+ "Vault Rated - SETTREP 202607.pdf": {
+  "leaves": 655,
+  "sha256": "0441075f7f0669cb3391d8fe1e9ed9f70c03356d08802b5a887a84163106be75"
+ },
+ "Xpedite Leasing - 202605 - SETTREP.pdf": {
+  "leaves": 725,
+  "sha256": "ff39e060309d3c25f20e05c676624c75e4400c91e5c24519350f34dbb0846cc2"
+ },
+ "Xpedite Leasing - 202606 - SETTREP.pdf": {
+  "leaves": 701,
+  "sha256": "da75bd19d840adb678957df64009c999390af80ba9b01d945e2f50a41ea4a3ea"
+ },
+ "Xpedite Leasing - 202607 - SETTREP.pdf": {
+  "leaves": 720,
+  "sha256": "ce2ce05249ac4fea944d14905f6db49ff89ae310bb6d68e31652a07ccec932fb"
+ },
+ "Xpedite Leasing - 202608 - SETTREP.pdf": {
+  "leaves": 736,
+  "sha256": "35125a6a1ae7e206ce1e8b8586ccc84fd9894dd87b6e5baca879a02198f49c3c"
+ }
+}

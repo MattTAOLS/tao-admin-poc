@@ -21,7 +21,7 @@ from typing import Optional
 from ..derive import _status, _trend, slugify
 from ..mapper import Doc, F, Parsed
 from ..parse import cells, is_advance_date, is_number, numeric_tail, row_cells
-from ..provenance import Recorder, covenant_inputs, covenant_lines
+from ..provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, norm
 
 
@@ -356,6 +356,11 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          ("principal_prepayments", "prepayments"), ("losses", "deemed_defaults"),
                          ("charge_off", "charge_off"), ("interest", "interest"), ("recoveries", "recoveries")):
             rec.read(f"{tb}/{key}", tot.get(col))
+        # wave F: the income columns as printed (interest above is the interest collections column on this layout)
+        income = [(key, col) for key, col in INCOME_COMPONENTS
+                  if col in tpl["sections"]["tranche_balances"]["total_columns"]]
+        for key, col in income:
+            rec.read(f"{tb}/{key}", tot.get(col))
         o, c = _v(tot.get("opening")), _v(tot.get("closing"))
         if o is not None and c is not None:
             rec.derived(f"{tb}/change_abs", c - o, "closing - opening", [tot["closing"], tot["opening"]])
@@ -426,6 +431,8 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          # R05 roll-forward terms: charge_off = page 2 column f "Charge-Off Contracts" (positive,
                          # subtracted); balance_adjustment = "Tranche Contract Balance Adjustment" (signed, added)
                          ("charge_off", "charge_off"), ("balance_adjustment", "adjustment")):
+            rec.read(f"{ph}/{key}", tot.get(col))
+        for key, col in income:
             rec.read(f"{ph}/{key}", tot.get(col))
         rec.read(f"{ph}/opening_amount", ob.get("opening"))
         rec.read(f"{ph}/closing_amount", ob.get("closing"))

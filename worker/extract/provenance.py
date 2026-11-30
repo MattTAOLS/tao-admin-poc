@@ -30,6 +30,11 @@ INPUTS = "/_inputs"
 # covenant leaves whose reviewer-checkable cell is the measured value; every other covenant leaf (threshold, kind,
 # description, note, ...) is checked against the test's own line on the quantitative-tests page
 COVENANT_VALUE_KEYS = ("current_value", "status", "utilization_pct", "trend", "worst_vintage")
+# wave F: the income columns of the tranche balance table, written as printed beside `interest` on
+# /tranche_balance and on the current /period_history row: (deal key, template column name). A key is written only
+# where the layout prints the column; `interest` itself stays what each template has always stored.
+INCOME_COMPONENTS = (("interest_collections", "interest"), ("prepayment_penalties", "penalties"),
+                     ("other_interest", "other_interest"))
 
 
 def _esc(part: str) -> str:
@@ -169,12 +174,13 @@ class Recorder:
         if op:
             self.ops[ptr] = op
 
-    def derived_many(self, ptrs: list[str], value: Any, formula: str, inputs: Iterable[Any] = ()):
-        """One computed value written to several deal paths: the first is computed from `inputs`, the others
-        are that leaf again (derived from it, op "copy")."""
+    def derived_many(self, ptrs: list[str], value: Any, formula: str, inputs: Iterable[Any] = (),
+                     op: str | None = None):
+        """One computed value written to several deal paths: the first is computed from `inputs` (`op` as in
+        `derived`), the others are that leaf again (derived from it, op "copy")."""
         if not ptrs:
             return
-        self.derived(ptrs[0], value, formula, inputs)
+        self.derived(ptrs[0], value, formula, inputs, op=op)
         for p in ptrs[1:]:
             self.derived(p, value, f"{formula} (the value at {ptrs[0]})", [ptrs[0]], op="copy")
 

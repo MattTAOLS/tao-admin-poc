@@ -22,7 +22,7 @@ from .. import mapper
 from ..derive import Series, _month_key, _prev_mon_yy, _prev_month, _status, _trend, _ym, parse_long_date, slugify
 from ..mapper import F, Doc, Parsed, parse_cover
 from ..parse import DASHES, Cell, _edge, align_columns, cells, is_month, is_number, parse_number, row_cells
-from ..provenance import Recorder, covenant_inputs, covenant_lines
+from ..provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, Token, norm
 
 log = logging.getLogger("extract.guarantor")
@@ -536,8 +536,8 @@ class _W:
         for p in ([ptrs] if isinstance(ptrs, str) else ptrs):
             self.rec.read(p, f)
 
-    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = ()):
-        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs))
+    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = (), op: str | None = None):
+        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs), op=op)
 
 
 def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool = False) -> dict:
@@ -598,9 +598,13 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
             fs = [t.get(c) for c in ic]
             w.derived([f"{tb}/interest", f"{ph}/interest"], _sum(fs),
                       f"income counted by the printed effective-yield formula {bal['interest_formula'].value}: "
-                      + " + ".join(ic), fs)
+                      + " + ".join(ic), fs, op="sum")
         else:
             w.read([f"{tb}/interest", f"{ph}/interest"], None)
+        # wave F: the income columns as printed (interest above is the sum of those the printed formula counts)
+        for key, col in INCOME_COMPONENTS:
+            if col in sec["columns_before_yields"]:
+                w.read([f"{tb}/{key}", f"{ph}/{key}"], t.get(col))
         w.read([f"{tb}/opening", f"{ph}/opening_balance"], t.get("opening"))
         w.read([f"{tb}/closing", f"{ph}/closing_balance"], t.get("closing"))
         o, c = t.get("opening"), t.get("closing")
