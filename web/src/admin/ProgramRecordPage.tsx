@@ -10,6 +10,7 @@ import {
   HISTORY_KIND, covenantHistory, covenantKey, isCurrent, lastChangeText, partnerLabel, thresholdText, versionStates, type VersionState,
 } from './master'
 import { CovenantDialog, DealDialog, ProgramDialog, changeSavedText, type CovenantMode } from './MasterDialogs'
+import { DealLabelsDialog } from './DealLabelsDialog'
 import { LoadError, formatDateTime } from './ui'
 import { torontoDate } from './toronto'
 
@@ -41,6 +42,7 @@ export default function ProgramRecordPage() {
   const [dealFilter, setDealFilter] = useState('')
   const [editProgram, setEditProgram] = useState(false)
   const [editDeal, setEditDeal] = useState<Deal>()
+  const [labelsDeal, setLabelsDeal] = useState<Deal>()
   const [covenantMode, setCovenantMode] = useState<CovenantMode>()
   const [historyOpen, setHistoryOpen] = useState<Set<string>>(new Set())
   const [lastSave, setLastSave] = useState<{ title: string; message?: string }>()
@@ -74,6 +76,8 @@ export default function ProgramRecordPage() {
     { key: 'servicer', header: 'Servicer', render: d => d.servicer },
     { key: 'template', header: 'Template id', render: d => <code className="adm-mono">{d.template_id}</code>, sortValue: d => d.template_id },
     { key: 'covenants', header: 'Covenants in force', numeric: true, render: d => String(defs.filter(c => c.deal_slug === d.slug && states.get(c) === 'in_force').length) },
+    // Labels: the names of the deal's table rows and columns. TAO Admin changes them; an analyst sees them read only.
+    { key: 'labels', header: 'Labels', ariaLabel: 'Labels', render: d => <Button size="sm" variant="ghost" onClick={() => setLabelsDeal(d)} aria-label={`Labels of ${d.name}`}>Labels</Button> },
     ...(canEdit ? [{ key: 'edit', header: 'Edit', ariaLabel: 'Edit', render: (d: Deal) => <Button size="sm" onClick={() => setEditDeal(d)} aria-label={`Edit ${d.name}`}>Edit</Button> } as Column<Deal>] : []),
   ]
   const covCols: Column<CovenantDefinition>[] = [
@@ -141,6 +145,7 @@ export default function ProgramRecordPage() {
       </Card>
       {editProgram && <ProgramDialog program={program} partners={partners} onClose={() => setEditProgram(false)} onSaved={saved(() => setEditProgram(false))} />}
       {editDeal && <DealDialog deal={editDeal} onClose={() => setEditDeal(undefined)} onSaved={saved(() => setEditDeal(undefined))} />}
+      {labelsDeal && <DealLabelsDialog deal={labelsDeal} canEdit={canEdit} onClose={() => setLabelsDeal(undefined)} />}
       {covenantMode && <CovenantDialog mode={covenantMode} deals={deals} onClose={() => { setCovenantMode(undefined); res.reload() }} onSaved={covenantSaved} />}
     </div>
   )
