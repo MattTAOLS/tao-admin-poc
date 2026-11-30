@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react'
 import { Field, Select } from '@/design/components'
 import { HISTORY_LABELS, historyKind, monthIndex } from './fmt'
+import { nameFor, type Labels } from './labels'
 import { Num, fmtNum } from './Num'
 import type { RatioHistoryRow } from './types'
 
@@ -8,7 +9,8 @@ const W = 560, H = 180, PAD_L = 56, PAD_R = 12, PAD_T = 12, PAD_B = 28
 
 /** Ratio history: one series at a time over the latest 13 months, an inline SVG drawn with tokens. The values are
  * the published ratio_history entries; the visually hidden table carries the same numbers for screen readers. */
-export function RatioChart({ history }: { history: RatioHistoryRow[] }) {
+export function RatioChart({ history, labels }: { history: RatioHistoryRow[]; labels?: Labels }) {
+  const name = (k: string) => nameFor(labels, `ratio_history.${k}`, HISTORY_LABELS[k] ?? k)
   const id = useId()
   const rows = useMemo(() => {
     const withMonth = history.map((r, src): RatioHistoryRow & { src: number } => ({ ...r, src })).filter(r => typeof r.month === 'string')
@@ -39,14 +41,14 @@ export function RatioChart({ history }: { history: RatioHistoryRow[] }) {
     cur += `${cur ? ' L' : 'M'}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`
   }
   if (cur) segs.push(cur)
-  const label = HISTORY_LABELS[key] ?? key
+  const label = name(key)
   const last = [...pts].reverse().find(p => p.v !== null)
 
   return (
     <div className="pf-chart">
       <div className="pf-toolbar">
         <Field label="Series">
-          <Select value={key} onChange={e => setChosen(e.target.value)} options={keys.map(k => ({ value: k, label: HISTORY_LABELS[k] ?? k }))} />
+          <Select value={key} onChange={e => setChosen(e.target.value)} options={keys.map(k => ({ value: k, label: name(k) }))} />
         </Field>
         {last && <span className="pf-muted">Latest {last.month}: <b className="pf-num">{fmtNum(last.v, kind)}</b></span>}
       </div>

@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { Button, DataTable, StatusPill, formatPeriod, type Column } from '@/design/components'
 import type { NumKind } from './fmt'
+import { dealLabel, type Labels } from './labels'
 import { Num } from './Num'
 import type { DataCorrection } from './types'
 import { versionDate } from './Versions'
@@ -24,11 +25,13 @@ const FIELD: Record<string, string> = {
 }
 const humanize = (k: string) => (k.charAt(0).toUpperCase() + k.slice(1)).replace(/_/g, ' ')
 
-/** "Balance history · Interest" from record "period_history" and field "interest" or "3/closing_balance". */
-export function correctionLabel(c: Pick<DataCorrection, 'record' | 'field'>) {
+/** "Balance history · Interest" from record "period_history" and field "interest" or "3/closing_balance". The field
+ * part takes the deal's name for it (labels.ts, the deal page's mapping) when the deal has a layout name or its own;
+ * the name is built when the row is drawn, the stored correction is not changed. */
+export function correctionLabel(c: Pick<DataCorrection, 'record' | 'field'>, labels?: Labels) {
   const leaf = String(c.field ?? '').split('/').filter(s => !/^\d+$/.test(s)).pop() ?? ''
   const rec = RECORD[c.record] ?? humanize(String(c.record ?? ''))
-  return leaf ? `${rec} · ${FIELD[leaf] ?? humanize(leaf)}` : rec
+  return leaf ? `${rec} · ${dealLabel(labels, `${c.record}.${leaf}`) ?? FIELD[leaf] ?? humanize(leaf)}` : rec
 }
 
 /** Display unit of a corrected value, from its field name. */
@@ -67,7 +70,7 @@ export function groupCorrections(rows: DataCorrection[]): CorrectionGroup[] {
   return [...groups.values()]
 }
 
-function CopiesToggle({ g }: { g: CorrectionGroup }) {
+function CopiesToggle({ g, labels }: { g: CorrectionGroup; labels?: Labels }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const n = g.copies.length
@@ -78,7 +81,7 @@ function CopiesToggle({ g }: { g: CorrectionGroup }) {
       {open && (
         <ul id={id} className="pf-copylist" aria-label="Same correction written to">
           {g.copies.map(e => (
-            <li key={e.i}>{correctionLabel(e.c)}{!same(e) && <> · <Value e={e} k="old_value" /> → <Value e={e} k="new_value" /></>}</li>
+            <li key={e.i}>{correctionLabel(e.c, labels)}{!same(e) && <> · <Value e={e} k="old_value" /> → <Value e={e} k="new_value" /></>}</li>
           ))}
         </ul>
       )}
@@ -94,11 +97,11 @@ function Value({ e, k }: { e: Entry; k: 'old_value' | 'new_value' }) {
 }
 
 /** Data corrections recorded on the published deal (deal.data_corrections), as published; nothing is recomputed. */
-export function CorrectionsTable({ rows }: { rows: DataCorrection[] }) {
+export function CorrectionsTable({ rows, labels }: { rows: DataCorrection[]; labels?: Labels }) {
   const data = groupCorrections(rows)
   const cols: Column<CorrectionGroup>[] = [
     { key: 'period', header: 'Period', render: g => <span className="pf-nowrap">{formatPeriod(g.primary.c.period)}</span> },
-    { key: 'field', header: 'Field', emphasis: true, render: g => <>{correctionLabel(g.primary.c)}{g.copies.length > 0 && <> <CopiesToggle g={g} /></>}</> },
+    { key: 'field', header: 'Field', emphasis: true, render: g => <>{correctionLabel(g.primary.c, labels)}{g.copies.length > 0 && <> <CopiesToggle g={g} labels={labels} /></>}</> },
     { key: 'old', header: 'Was', numeric: true, render: g => <Value e={g.primary} k="old_value" /> },
     { key: 'new', header: 'Now', numeric: true, render: g => <Value e={g.primary} k="new_value" /> },
     { key: 'reason', header: 'Reason', render: ({ primary: { c } }) => <>

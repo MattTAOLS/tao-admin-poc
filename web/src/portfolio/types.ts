@@ -119,6 +119,9 @@ export type Deal = {
   /** The publication version shown and every version of this month (PublishedDeal, wave B). */
   version?: number
   versions?: PublicationVersion[]
+  /** Wave F (PublishedDeal.labels): every key of contracts/labels.json with the name to show for this deal.
+   * Absent on an older API: the page keeps its own names. See labels.ts. */
+  labels?: Record<string, string> | null
   [k: string]: unknown
 }
 
