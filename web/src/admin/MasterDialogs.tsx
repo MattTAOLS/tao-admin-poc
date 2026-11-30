@@ -113,7 +113,7 @@ type BandDraft = { op: 'lte' | 'gt'; bound: string; threshold: string }
 export type CovenantMode = { kind: 'edit'; def: CovenantDefinition; versions: CovenantDefinition[] } | { kind: 'add'; dealSlug?: string }
 type Choice = Exclude<CovenantChangeMode, 'add'>
 
-const MIN_REASON = 10
+export const MIN_REASON = 10
 /** "SLFA 9.1 (i) saved as a new version" plus the re-run count from rerun_upload_ids. */
 export function changeSavedText(mode: CovenantChangeMode, legalRef: string, r: CovenantChangeResult) {
   const n = r.rerun_upload_ids?.length ?? 0

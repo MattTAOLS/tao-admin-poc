@@ -2,6 +2,7 @@
  * contract does not list yet are marked "real API only" and always treated as optional. */
 import { api, apiBlob } from '@/shell/api'
 import type { UploadStatus } from '@/design/components'
+import type { DealLabels, LabelsChange } from './labels'
 
 export type FindingCounts = { block?: number; review?: number; note?: number }
 export type Upload = {
@@ -158,6 +159,10 @@ export const adminApi = {
   putProgram: (p: Program) => api<Program>('/master/programs', { method: 'PUT', body: JSON.stringify(p) }),
   putDeal: (d: Deal) => api<Deal>('/master/deals', { method: 'PUT', body: JSON.stringify(d) }),
   putCovenant: (c: CovenantChange) => api<CovenantChangeResult>('/master/covenants', { method: 'PUT', body: JSON.stringify(c) }),
+  /** The names of a deal's table rows and columns (wave F). PUT sends only the changed keys; null removes a label. */
+  dealLabels: (deal_slug: string) => api<DealLabels>(`/master/deals/${encodeURIComponent(deal_slug)}/labels`),
+  putDealLabels: (deal_slug: string, change: LabelsChange) =>
+    api<DealLabels>(`/master/deals/${encodeURIComponent(deal_slug)}/labels`, { method: 'PUT', body: JSON.stringify(change) }),
   portfolio: () => api<PublishedPortfolio>('/published/portfolio'),
   /** Parameters go out in a fixed order (scope, month, q, filters, paging) so the URL is stable. */
   audit: (f: AuditQuery = {}) => api<AuditEntry[]>('/audit' + qs({ scope: f.scope, month: f.month, q: f.q, upload_id: f.upload_id, action: f.action,

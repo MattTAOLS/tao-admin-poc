@@ -200,3 +200,19 @@ section:first-child > .adm-group { border-top: 0; }
 .adm-runstats summary:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 4px; }
 .adm-runstats .adm-dl { margin-top: 6px; font-size: var(--fs-small); }
 .adm-capped { color: var(--bad); font-weight: 600; }
+
+/* Labels of a deal (wave F): groups of catalogue keys, one dense row per name. */
+.adm-labels__meta { font-size: 12.5px; color: var(--muted); margin: 0; }
+.adm-labels__tools { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.adm-labels__find { flex: 1 1 220px; }
+.adm-labels__group { border: 1px solid var(--border-card); border-radius: 10px; }
+.adm-labels__head { display: flex; align-items: center; gap: 10px; margin: 0; padding: 2px 10px 2px 2px; font: 600 13px var(--font); }
+.adm-labels__toggle { display: flex; align-items: baseline; gap: 8px; flex: 1 1 auto; padding: 8px 10px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; border-radius: 8px; }
+.adm-labels__toggle:disabled { cursor: default; }
+.adm-labels__caret { width: 12px; color: var(--muted); }
+.adm-labels__count { font-weight: 400; font-size: 12px; }
+.adm-labels__table th[scope="row"] { font: 13px var(--data); text-transform: none; letter-spacing: 0; color: var(--text); padding: 5px 10px; border-bottom: 1px solid var(--border-table); width: 38%; }
+.adm-labels__table th[scope="row"] .adm-muted { font-size: 11.5px; }
+.adm-labels__table td { padding: 5px 10px; vertical-align: middle; }
+.adm-labels__table tbody tr:last-child > * { border-bottom: 0; }
+.adm-labels__table .ds-input { width: 100%; }
