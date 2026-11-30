@@ -244,7 +244,7 @@ describe('Review report', () => {
     expect(closing.getAttribute('title')).toBe('15,019,971.52')
     // Carried months of the roll-forward table come from the July publication
     const trend = screen.getByRole('table', { name: 'Roll-forward by month' })
-    const rows = within(trend).getAllByRole('row')
+    const rows = within(trend).getAllByRole('row').slice(1)   // the first header row names the income column group
     expect(within(rows[1]).getByText('Aug 2026')).toBeTruthy()
     expect(within(rows[1]).getByRole('button', { name: /^p. 2: / })).toBeTruthy()
     expect(within(rows[2]).getByText('from published Jul 2026')).toBeTruthy()
