@@ -488,3 +488,14 @@ class NewsSource(Base):
     last_test_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_by: Mapped[str | None] = mapped_column(Id, ForeignKey("app_user.id"), nullable=True)
+
+
+# ---- wave F (017): a deal's own names for the rows and columns of its tables ----
+class DealLabel(Base):
+    """One row where a TAO Admin changed a name; keys are the catalogue in contracts/labels.json (app/labels.py)."""
+    __tablename__ = "deal_label"
+    deal_slug: Mapped[str] = mapped_column(Text, ForeignKey("deal.slug"), primary_key=True)
+    key: Mapped[str] = mapped_column(Text, primary_key=True)
+    label: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
+    updated_by: Mapped[str | None] = mapped_column(Text, nullable=True)

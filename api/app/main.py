@@ -18,7 +18,7 @@ from .jobs import get_queue, get_news_queue
 from .models import (Partner, Program, ProgramPartner, Deal, CovenantDefinition, SetrepUpload, Extraction, Finding, ReviewAction, Publication,
                      PublicationVersion, Correction, ValueEdit, AppUser, UserPref, SystemSetting, Notification, Thread, Comment, Company,
                      CompanyContact, CompanyNote, CompanyFollow, NewsRun, NewsItem, AdverseItem, new_id, utcnow)
-from . import views, review, rollup, pdf, migrate, auditlog, people, notify, threads, companies, news_sources
+from . import views, review, rollup, pdf, migrate, auditlog, people, notify, threads, companies, news_sources, labels
 
 log = logging.getLogger("api")
 
@@ -1010,6 +1010,44 @@ def put_deal(body: DealIn, c: Caller = Depends(admin_caller), s: Session = Depen
     return views.deal_dict(d)
 
 
+class DealLabelsIn(BaseModel):
+    """Body of PUT /master/deals/{deal_slug}/labels: only the keys to change; a string sets, null removes."""
+    labels: dict[str, str | None]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+def _deal_or_404(s: Session, deal_slug: str) -> Deal:
+    d = s.get(Deal, deal_slug)
+    if d is None:
+        raise err(404, "not_found", f"no deal {deal_slug}")
+    return d
+
+
+@app.get(API + "/master/deals/{deal_slug}/labels")
+def get_deal_labels(deal_slug: str, c: Caller = Depends(tao_caller), s: Session = Depends(get_db)):
+    tao_only(c)
+    _deal_or_404(s, deal_slug)
+    return labels.deal_labels(s, deal_slug)
+
+
+@app.put(API + "/master/deals/{deal_slug}/labels")
+def put_deal_labels(deal_slug: str, body: DealLabelsIn, c: Caller = Depends(admin_caller), s: Session = Depends(get_db)):
+    """All or nothing: one bad key and nothing is written. One master_change entry with before / after for the keys that
+    changed (the deal's own labels; null = none) and the reason; none when nothing changed. No rule is re-run: a label
+    touches no value, and published deal objects are not rewritten (the names are added on read)."""
+    admin_only(c)
+    _deal_or_404(s, deal_slug)
+    bad = labels.problems(body.labels)
+    if bad:
+        raise err(422, "invalid", "; ".join(bad))
+    before, after = labels.apply(s, deal_slug, body.labels, c.label or c.role)
+    if after:
+        views.audit(s, c, "master_change", reason=body.reason,
+                    detail={"entity": "deal_label", "key": deal_slug, "deal_slug": deal_slug, "before": before, "after": after})
+    s.commit()
+    return labels.deal_labels(s, deal_slug)
+
+
 @app.get(API + "/master/covenants")
 def covenants(deal_slug: str | None = None, as_of: dt.date | None = None, include_history: bool = False,
               c: Caller = Depends(tao_caller), s: Session = Depends(get_db)):
@@ -1161,7 +1199,8 @@ def published_deal(program_slug: str, deal_slug: str, period: str | None = None,
         if shown is None:
             raise err(404, "not_found", f"no version {version} of {deal_slug} {pub.collection_period}")
     return {**shown.deal, "published_at": views.iso(shown.published_at), "published_by": shown.published_by, "upload_id": shown.upload_id,
-            "published_period": pub.collection_period, "available_periods": periods, "version": shown.version or 1, "versions": versions}
+            "published_period": pub.collection_period, "available_periods": periods, "version": shown.version or 1, "versions": versions,
+            "labels": labels.effective(s, deal_slug)}        # wave F: the deal's names today, the same for every period and version
 
 
 class RegenerateRequest(BaseModel):
