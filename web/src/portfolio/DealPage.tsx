@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Card, CovenantPill, DataTable, KpiRow, KpiTile, StatusPill, formatPeriod, type Column, Button } from '@/design/components'
 import { usePageHeader } from '@/shell/header'
@@ -13,7 +14,7 @@ import { PeriodPicker } from './ProgramSummary'
 import { RatioChart } from './RatioChart'
 import { Top10Panel } from './Top10'
 import { AsOfPill, LoadGate, behindOf, crumbs, dealMonth, programName } from './shared'
-import type { AgingRow, CnlRow, Deal, FinancialRatio, PeriodRow, ProgramAggregate } from './types'
+import type { AgingRow, CnlRow, Deal, FinancialRatio, IncomeSplit, PeriodRow, ProgramAggregate } from './types'
 import { OlderVersionBanner, VersionStatus } from './Versions'
 
 /** Deal page: Deal Metrics, covenants with legal reference, ratio history, prev / next deal, period picker. */
@@ -103,6 +104,11 @@ export function DealView({ d }: { d: Deal }) {
               {chargeOff && <><dt>Charge-off</dt><dd><Num v={tb.charge_off} kind="money" field="tranche_balance.charge_off" /></dd></>}
               <dt className="pf-strong">Closing {t.balance.toLowerCase()}</dt><dd className="pf-strong"><Num v={tb.closing} kind="money" field="tranche_balance.closing" /></dd>
               <dt>Interest collected</dt><dd><Num v={tb.interest} kind="money" field="tranche_balance.interest" /></dd>
+              {incomeParts(tb).map(p => (
+                <Fragment key={p.key}>
+                  <dt className="pf-part">{p.label}</dt><dd className="pf-part"><Num v={tb[p.key]} kind="money" field={`tranche_balance.${p.key}`} /></dd>
+                </Fragment>
+              ))}
               <dt>Recoveries</dt><dd><Num v={tb.recoveries} kind="money" field="tranche_balance.recoveries" /></dd>
               {d.tranche_amount && <><dt>{t.amount} (closing)</dt><dd><Num v={d.tranche_amount.closing} kind="money" field="tranche_amount.closing" /></dd></>}
             </dl>
@@ -160,22 +166,80 @@ export function DealView({ d }: { d: Deal }) {
   )
 }
 
-function PeriodTable({ rows, balanceLabel }: { rows: PeriodRow[]; balanceLabel: string }) {
+const INCOME_PARTS = [
+  { key: 'interest_collections', label: 'Interest collections' },
+  { key: 'prepayment_penalties', label: 'Prepayment penalties' },
+  { key: 'other_interest', label: 'Other interest' },
+] as const
+type IncomeKey = typeof INCOME_PARTS[number]['key']
+/** The record carries the income split (any of the three keys, even as null). Earlier publications carry none. */
+const hasSplit = (r: IncomeSplit) => INCOME_PARTS.some(p => r[p.key] !== undefined)
+const nonZero = (v: number | null | undefined) => typeof v === 'number' && v !== 0
+/** Parts shown under "Interest collected": the two printed on every split report, and other interest when it is not zero. */
+const incomeParts = (r: IncomeSplit) => !hasSplit(r) ? [] : INCOME_PARTS.filter(p => p.key !== 'other_interest' || nonZero(r.other_interest))
+
+export const INCOME_GROUP = 'Income (not part of the balance)'
+export const EARLIER_NOTE = 'Months published before the split show one Interest figure, which can include prepayment penalties.'
+
+/** Balance history: the roll-forward columns, then the income group. The group is display only; nothing is summed. */
+export function PeriodTable({ rows, balanceLabel }: { rows: PeriodRow[]; balanceLabel: string }) {
   const idx = rows.map((r, i) => ({ r, i })).reverse()
   type R = typeof idx[number]
+  type Col = { key: string; header: string; emphasis?: boolean; render: (x: R) => ReactNode }
   const m = (k: keyof PeriodRow, kind: 'money' | 'count' = 'money') => (x: R) => <Num v={x.r[k] as number} kind={kind} field={`period_history.${x.i}.${k}`} />
+  const blank = <span className="pf-muted">—</span>
+  // A part is shown for rows that carry the split; a row without it has its one figure under "Interest (earlier reports)".
+  const part = (k: IncomeKey) => (x: R) => hasSplit(x.r) ? <Num v={x.r[k]} kind="money" field={`period_history.${x.i}.${k}`} /> : blank
   const hasCO = rows.some(r => r.charge_off !== null && r.charge_off !== undefined)
-  const cols: Column<R>[] = [
+  const balance: Col[] = [
     { key: 'period', header: 'Period', emphasis: true, render: x => formatPeriod(x.r.period) },
-    { key: 'opening', header: `Opening`, numeric: true, render: m('opening_balance') },
-    { key: 'principal', header: 'Principal', numeric: true, render: m('principal') },
-    { key: 'prepay', header: 'Prepayments', numeric: true, render: m('principal_prepayments') },
-    { key: 'losses', header: 'Losses', numeric: true, render: m('losses') },
-    ...(hasCO ? [{ key: 'co', header: 'Charge-off', numeric: true, render: m('charge_off') } as Column<R>] : []),
-    { key: 'closing', header: `Closing ${balanceLabel.toLowerCase()}`, numeric: true, render: m('closing_balance') },
-    { key: 'contracts', header: 'Contracts', numeric: true, render: m('closing_contracts', 'count') },
+    { key: 'opening', header: `Opening`, render: m('opening_balance') },
+    { key: 'principal', header: 'Principal', render: m('principal') },
+    { key: 'prepay', header: 'Prepayments', render: m('principal_prepayments') },
+    { key: 'losses', header: 'Losses', render: m('losses') },
+    ...(hasCO ? [{ key: 'co', header: 'Charge-off', render: m('charge_off') }] : []),
+    { key: 'closing', header: `Closing ${balanceLabel.toLowerCase()}`, render: m('closing_balance') },
+    { key: 'contracts', header: 'Contracts', render: m('closing_contracts', 'count') },
   ]
-  return <DataTable columns={cols} rows={idx} rowKey={x => x.r.period} caption="Balance history" captionHidden density="compact" />
+  const anySplit = rows.some(hasSplit)
+  const earlier = anySplit && rows.some(r => !hasSplit(r))
+  const income: Col[] = !anySplit
+    ? [{ key: 'interest', header: 'Interest', render: m('interest') }]
+    : [
+      { key: 'ic', header: 'Interest collections', render: part('interest_collections') },
+      { key: 'pp', header: 'Prepayment penalties', render: part('prepayment_penalties') },
+      ...(rows.some(r => nonZero(r.other_interest)) ? [{ key: 'oi', header: 'Other interest', render: part('other_interest') }] : []),
+      ...(earlier ? [{ key: 'interest', header: 'Interest (earlier reports)', render: (x: R) => hasSplit(x.r) ? blank : m('interest')(x) }] : []),
+    ]
+  const cls = (c: Col, first: boolean, head = false) => [c.key === 'period' ? '' : 'ds-num', c.emphasis && !head ? 'ds-key' : '', first ? 'pf-income-first' : ''].filter(Boolean).join(' ') || undefined
+  return (
+    <>
+      <div className="ds-table-wrap ds-table-wrap--x pf-ptable" role="region" aria-label="Balance history" tabIndex={0}>
+        <table className="ds-table ds-table--compact">
+          <caption className="ds-visually-hidden">Balance history</caption>
+          <thead>
+            <tr className="pf-grouphead">
+              <td colSpan={balance.length} />
+              <th scope="colgroup" colSpan={income.length} className="pf-income-first" id="pf-income-group">{INCOME_GROUP}</th>
+            </tr>
+            <tr>
+              {balance.map(c => <th key={c.key} scope="col" className={cls(c, false, true)}>{c.header}</th>)}
+              {income.map((c, n) => <th key={c.key} scope="col" className={cls(c, n === 0, true)} headers="pf-income-group">{c.header}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {idx.map(x => (
+              <tr key={x.r.period} className="ds-row">
+                {balance.map(c => <td key={c.key} className={cls(c, false)}>{c.render(x)}</td>)}
+                {income.map((c, n) => <td key={c.key} className={cls(c, n === 0)}>{c.render(x)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {earlier && <p className="pf-tablenote" role="note">{EARLIER_NOTE}</p>}
+    </>
+  )
 }
 
 function AgingTable({ rows, current }: { rows: AgingRow[]; current: number }) {
