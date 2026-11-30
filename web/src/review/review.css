@@ -158,6 +158,12 @@
 /* One line per cell: a wrapped Edit control puts the numbers of one row at different heights. An edited cell may wrap. */
 .ds-table td .rv-ev:not(.rv-ev--edited) { flex-wrap: nowrap; white-space: nowrap; }
 .rv-tablenote { margin-top: 6px; }
+/* Tester decision 2: a part of the row above it (Interest and its parts), and the Roll-forward income column group. */
+.rv-kv__row--part .rv-kv__label { padding-left: 14px; }
+.rv-kv__of { color: var(--muted); }
+.rv-grouped .rv-colgroup th, .rv-grouped .rv-colgroup td { position: static; padding-bottom: 2px; border-bottom: 0; }
+.rv-grouped .rv-colgroup__name { text-align: center; color: var(--indigo); }
+.rv-grouped .rv-colgroup__edge { border-left: 2px solid var(--border); }
 /* W5: the published report's Extracted values inside Correct a value. */
 .rv-pickpanel { max-height: 52vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--r-control); }
 .rv-ev__marker { position: relative; display: inline-flex; border-radius: var(--r-chip); }

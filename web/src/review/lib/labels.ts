@@ -17,6 +17,11 @@ export const LABELS = {
     losses: 'Defaults / losses',
     recoveries: 'Recoveries',
     interest: 'Interest',
+    // The parts of Interest where the report prints them (tester decision 2). `of_which` is the prefix that marks a part.
+    of_which: 'of which',
+    interest_collections: 'Interest collections',
+    prepayment_penalties: 'Prepayment penalties',
+    other_interest: 'Other interest',
     closing: 'Closing',
     change_abs: 'Change',
     change_pct: 'Change %',
@@ -48,6 +53,16 @@ export const LABELS = {
     balance_adjustment: 'Balance adjustment',
     closing_balance: 'Closing',
     closing_contracts: 'Contracts',
+    // Income, shown as a second column group after the balance columns (tester decision 2).
+    income_group: 'Income (not part of the balance)',
+    interest_collections: 'Interest collections',
+    prepayment_penalties: 'Prepayment penalties',
+    other_interest: 'Other interest',
+    // The one income figure, when no month of the extraction carries the split.
+    interest: 'Interest',
+    // The same figure on months without the split, when other months carry it.
+    interest_earlier: 'Interest (earlier reports)',
+    interest_earlier_note: 'Months published before the split show one Interest figure, which can include prepayment penalties.',
   },
   contracts: {
     opening: 'Opening',

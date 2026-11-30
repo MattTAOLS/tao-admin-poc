@@ -84,10 +84,17 @@ export function SourceRef({ ex, pointer, label, onOpen }: { ex: Extraction; poin
 /** The pointers a filter keeps (Correct a value: the search field); null or absent shows everything. */
 export type Only = ReadonlySet<string> | null
 
-type KvItem = { label: string; ptr: string; fmt: Fmt } | { group: string }
+/** `part`: a component of the row above it (Interest and its parts). Listed only when the extraction holds a value
+ * for it (or it carries an edit), indented, with `part` as the prefix ("of which"). */
+type KvItem = { label: string; ptr: string; fmt: Fmt; part?: string } | { group: string }
 
 function Kv({ ex, items, onOpen, only }: { ex: Extraction; items: KvItem[]; onOpen: Open; only?: Only }) {
-  const present = items.filter(i => 'group' in i || (getPointer(ex.deal, i.ptr) !== undefined && (!only || only.has(i.ptr))))
+  const { states } = useEdits()
+  const held = (i: { ptr: string; part?: string }) => {
+    const v = getPointer(ex.deal, i.ptr)
+    return i.part ? v != null || states.has(i.ptr) : v !== undefined
+  }
+  const present = items.filter(i => 'group' in i || (held(i) && (!only || only.has(i.ptr))))
   // Drop a group heading with nothing under it.
   const rows = present.filter((i, n) => !('group' in i) || (present[n + 1] && !('group' in present[n + 1])))
   let group = ''
@@ -97,8 +104,8 @@ function Kv({ ex, items, onOpen, only }: { ex: Extraction; items: KvItem[]; onOp
         if ('group' in i) { group = i.group; return <div key={'g' + n} className="rv-kv__group">{i.group}</div> }
         const name = group ? `${group}, ${i.label}` : i.label
         return (
-          <div key={i.ptr} className="rv-kv__row">
-            <span className="rv-kv__label">{i.label}</span>
+          <div key={i.ptr} className={i.part ? 'rv-kv__row rv-kv__row--part' : 'rv-kv__row'} data-testid={i.part ? 'kv-part' : undefined}>
+            <span className="rv-kv__label">{i.part && <span className="rv-kv__of">{i.part} </span>}{i.label}</span>
             <span className="rv-kv__value"><EditableValue ex={ex} pointer={i.ptr} label={name} fmt={i.fmt} /></span>
             <SourceRef ex={ex} pointer={i.ptr} label={name} onOpen={onOpen} />
             <CommentButton anchor={{ pointer: i.ptr }} label={name} compact />
@@ -116,13 +123,19 @@ type Row = Record<string, unknown> & { __i: number }
  * exactly what was extracted and no column is all dashes. `optional: 'flag'` shows a yes/no column only when a row says yes.
  * `optional: 'nonzero'` (Roll-forward): shown only when a row holds a value other than zero. Null, absent and 0 all
  * count as empty, because the extraction writes sourced zeros for Charge-off and Upward adjustment on layouts that print
- * one signed adjustment column. A column hidden while a row holds a zero in it is named in a line under the table. */
-type ColSpec = { key: string; header: string; fmt: Fmt; numeric?: boolean; className?: string; fmtRow?: (v: unknown, r: Row) => ReactNode; optional?: boolean | 'flag' | 'nonzero' }
+ * one signed adjustment column. A column hidden while a row holds a zero in it is named in a line under the table.
+ * `group`: the column belongs to a named column group (Roll-forward: income). A table with a group gets a header row
+ * naming it and a rule on each side of it. `when`: the rows the column applies to; other rows show a dash there
+ * and no edit control. */
+type ColSpec = {
+  key: string; header: string; fmt: Fmt; numeric?: boolean; className?: string; fmtRow?: (v: unknown, r: Row) => ReactNode
+  optional?: boolean | 'flag' | 'nonzero'; group?: string; when?: (r: Row) => boolean
+}
 const has = (v: unknown) => v != null && v !== ''
 const filled = (c: ColSpec, v: unknown) => (c.optional === 'flag' ? v === true : c.optional === 'nonzero' ? has(v) && v !== 0 : has(v))
 
-function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only }: {
-  ex: Extraction; base: string; title: string; cols: ColSpec[]; onOpen: Open; rowName: (r: Row) => string; reverse?: boolean; only?: Only
+function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note }: {
+  ex: Extraction; base: string; title: string; cols: ColSpec[]; onOpen: Open; rowName: (r: Row) => string; reverse?: boolean; only?: Only; note?: ReactNode
 }) {
   const { states } = useEdits()
   const list = getPointer(ex.deal, base)
@@ -142,6 +155,7 @@ function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only }: {
   const columns: Column<Row>[] = [
     ...shown.map(c => ({ key: c.key, header: c.header, numeric: c.numeric, render: (r: Row) => {
       const fmt: Fmt = c.fmtRow ? v => c.fmtRow!(v, r) : c.fmt
+      if (c.when && !c.when(r)) return <span className="rv-muted">—</span>
       return c.numeric
         ? <EditableValue ex={ex} pointer={`${base}/${r.__i}/${c.key}`} label={`${title}, ${rowName(r)}, ${c.header}`} fmt={fmt} />
         : <span className={c.className}>{fmt(r[c.key])}</span>
@@ -149,9 +163,38 @@ function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only }: {
     { key: '__src', header: 'Source', align: 'right' as const, render: (r: Row) => <SourceRef ex={ex} pointer={`${base}/${r.__i}`} label={`${title}, ${rowName(r)}`} onOpen={onOpen} /> },
     { key: '__c', header: 'Comments', align: 'right' as const, render: (r: Row) => <CommentButton anchor={{ pointer: `${base}/${r.__i}` }} label={`${title}, ${rowName(r)}`} rows compact /> },
   ]
+  // A table with a column group is written out here, because DataTable has one header row. Same classes, same cells.
+  const groups = shown.map(c => c.group)
+  const grouped = groups.some(Boolean)
+  // A rule before the first column of a group and before the first column after it.
+  const edge = (n: number) => n > 0 && groups[n] !== groups[n - 1]
+  const cls = (c: Column<Row>, n: number) => [c.numeric || c.align === 'right' ? 'ds-num' : '', edge(n) ? 'rv-colgroup__edge' : ''].filter(Boolean).join(' ') || undefined
+  const spans: { group?: string; span: number; at: number }[] = []
+  columns.forEach((_, n) => {
+    const last = spans[spans.length - 1]
+    if (last && last.group === groups[n]) last.span++; else spans.push({ group: groups[n], span: 1, at: n })
+  })
   return (
     <>
-      <div className="rv-scroll"><DataTable<Row> caption={title} captionHidden columns={columns} rows={rows} rowKey={r => String(r.__i)} density="compact" /></div>
+      {grouped ? (
+        <div className="rv-scroll">
+          <table className="ds-table ds-table--compact rv-grouped">
+            <caption className="ds-visually-hidden">{title}</caption>
+            <thead>
+              <tr className="rv-colgroup">
+                {spans.map(s => s.group
+                  ? <th key={s.at} scope="colgroup" colSpan={s.span} className="rv-colgroup__name rv-colgroup__edge" data-testid="column-group">{s.group}</th>
+                  : <td key={s.at} colSpan={s.span} className={edge(s.at) ? 'rv-colgroup__edge' : undefined} />)}
+              </tr>
+              <tr>{columns.map((c, n) => <th key={c.key} scope="col" className={cls(c, n)}>{c.header}</th>)}</tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => <tr key={r.__i} className="ds-row">{columns.map((c, n) => <td key={c.key} className={cls(c, n)}>{c.render!(r, i)}</td>)}</tr>)}
+            </tbody>
+          </table>
+        </div>
+      ) : <div className="rv-scroll"><DataTable<Row> caption={title} captionHidden columns={columns} rows={rows} rowKey={r => String(r.__i)} density="compact" /></div>}
+      {note}
       {hidden.length > 0 && <p className="rv-hint rv-tablenote" data-testid="hidden-columns">Not shown, no values in any month: {hidden.map(c => c.header).join(', ')}</p>}
     </>
   )
@@ -187,6 +230,10 @@ const SECTION_ROOTS: Record<SectionId, string[]> = {
 }
 const under = (ptr: string, root: string) => ptr === root || ptr.startsWith(root + '/')
 
+/** A month carries the income split when it holds a value for any of the three wave F keys. */
+const SPLIT_KEYS = ['interest_collections', 'prepayment_penalties', 'other_interest'] as const
+const hasSplit = (r: Record<string, unknown>) => SPLIT_KEYS.some(k => r[k] != null)
+
 export const OPENING_IS_PRIOR_CLOSING = 'Opening equals the prior month’s closing'
 
 /** The extracted deal object as sections that follow the SetRep pages, with a source link on every value or row.
@@ -207,6 +254,25 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
   const prior = shownValue(ex, states, '/prior_closing_contracts')
   const priorSame = typeof prior === 'number' && typeof opening === 'number' && prior === opening && !states.has('/prior_closing_contracts')
 
+  // Roll-forward income group (tester decision 2). Which columns show depends on which months carry the split.
+  // The values are the extraction's own; nothing is added up or checked here.
+  const R = L.rollforward
+  const months = getPointer(ex.deal, '/period_history')
+  const monthRows = (Array.isArray(months) ? months : []) as Record<string, unknown>[]
+  const anySplit = monthRows.some(hasSplit)
+  const allSplit = monthRows.every(hasSplit)
+  const inc = { fmt: money, numeric: true, group: R.income_group }
+  const income: ColSpec[] = !anySplit
+    ? [{ ...inc, key: 'interest', header: R.interest }]
+    : [
+      { ...inc, key: 'interest_collections', header: R.interest_collections },
+      { ...inc, key: 'prepayment_penalties', header: R.prepayment_penalties },
+      { ...inc, key: 'other_interest', header: R.other_interest, optional: 'nonzero' },
+      ...(allSplit ? [] : [{ ...inc, key: 'interest', header: R.interest_earlier, when: (r: Row) => !hasSplit(r) }]),
+    ]
+  const incomeNote = anySplit && !allSplit && !only
+    ? <p className="rv-hint rv-tablenote" data-testid="income-note">{R.interest_earlier_note}</p> : null
+
   const body: Record<SectionId, { title: string; sub?: string; node: ReactNode }> = {
     balances: {
       title: 'Balances', sub: pg('tranche_balance'),
@@ -219,6 +285,9 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
         { label: L.balances.losses, ptr: '/tranche_balance/losses', fmt: money },
         { label: L.balances.recoveries, ptr: '/tranche_balance/recoveries', fmt: money },
         { label: L.balances.interest, ptr: '/tranche_balance/interest', fmt: money },
+        { label: L.balances.interest_collections, ptr: '/tranche_balance/interest_collections', fmt: money, part: L.balances.of_which },
+        { label: L.balances.prepayment_penalties, ptr: '/tranche_balance/prepayment_penalties', fmt: money, part: L.balances.of_which },
+        { label: L.balances.other_interest, ptr: '/tranche_balance/other_interest', fmt: money, part: L.balances.of_which },
         { label: L.balances.closing, ptr: '/tranche_balance/closing', fmt: money },
         { label: L.balances.change_abs, ptr: '/tranche_balance/change_abs', fmt: money },
         { label: L.balances.change_pct, ptr: '/tranche_balance/change_pct', fmt: pct },
@@ -242,7 +311,7 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
     },
     history: {
       title: 'Roll-forward by month', sub: 'Earlier months come from the last publication when this upload does not print them',
-      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/period_history" title="Roll-forward by month" rowName={r => period(r.period) as string} reverse cols={[
+      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/period_history" title="Roll-forward by month" rowName={r => period(r.period) as string} reverse note={incomeNote} cols={[
         { key: 'period', header: L.rollforward.period, fmt: period },
         { key: 'opening_balance', header: L.rollforward.opening_balance, fmt: money, numeric: true },
         { key: 'principal', header: L.rollforward.principal, fmt: money, numeric: true },
@@ -255,6 +324,7 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
         { key: 'balance_adjustment', header: L.rollforward.balance_adjustment, fmt: money, numeric: true, optional: 'nonzero' },
         { key: 'closing_balance', header: L.rollforward.closing_balance, fmt: money, numeric: true },
         { key: 'closing_contracts', header: L.rollforward.closing_contracts, fmt: count, numeric: true },
+        ...income,
       ]} />,
     },
     contracts: {

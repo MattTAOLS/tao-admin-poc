@@ -47,8 +47,10 @@ function show(ex: Extraction, mode: EditMode = 'read', states: Map<string, EditS
   )
   return { onOpen, onEdit, open }
 }
-const headers = (name: string) => within(screen.getByRole('table', { name })).getAllByRole('columnheader').map(h => h.textContent)
-const bodyRows = (name: string) => within(screen.getByRole('table', { name })).getAllByRole('row').slice(1)
+// The Roll-forward has a second header row naming its income column group (IncomeGroup.test.tsx): column headers are
+// the scope="col" cells, body rows the rows of tbody.
+const headers = (name: string) => within(screen.getByRole('table', { name })).getAllByRole('columnheader').filter(h => h.getAttribute('scope') === 'col').map(h => h.textContent)
+const bodyRows = (name: string) => [...screen.getByRole('table', { name }).querySelectorAll('tbody tr')]
 /** Data columns (all but Source and Comments) in which every cell is a dash. */
 function emptyColumns(name: string): string[] {
   const hs = headers(name), rows = bodyRows(name)
@@ -171,7 +173,7 @@ describe('Extracted values read like the SetRep (W2)', () => {
   it('A2: a Roll-forward column with no non-zero value in any month is hidden and named under the table', () => {
     // Dynamic: charge_off is 0 in all four months; ineligible_buyback holds a value in one.
     show(moveExtraction(DYNAMIC))
-    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Ineligible buyback', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Ineligible buyback', 'Closing', 'Contracts', 'Interest', 'Source', 'Comments'])
     expect(screen.getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: Charge-off')
   })
 
@@ -179,7 +181,7 @@ describe('Extracted values read like the SetRep (W2)', () => {
     const ex = monedaFx as unknown as Extraction
     expect(ex.sources['/period_history/3/charge_off']).toBeTruthy()   // a sourced zero
     show(ex)
-    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Closing', 'Contracts', 'Interest', 'Source', 'Comments'])
     expect(screen.getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: NPV adjustment')
   })
 
@@ -193,7 +195,7 @@ describe('Extracted values read like the SetRep (W2)', () => {
     cleanup()
     // Finloc as it is: charge_off and adjustment_increase each hold a value in some month, so both show, zeros included.
     show(moveExtraction(FINLOC))
-    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Charge-off', 'Upward adjustment', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Charge-off', 'Upward adjustment', 'Closing', 'Contracts', 'Interest', 'Source', 'Comments'])
     expect(screen.queryByTestId('hidden-columns')).toBeNull()
   })
 
@@ -206,7 +208,7 @@ describe('Extracted values read like the SetRep (W2)', () => {
 
   it('T-05: the split adjustment columns take the printed column name of the layout; all names come from one map', () => {
     show(withLayout(moveExtraction(FINLOC), 'move-trust-settrep-multicurrency-v1'))
-    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Adjustment to portfolio (−)', 'Adjustment to portfolio (+)', 'Closing', 'Contracts', 'Source', 'Comments'])
+    expect(headers(ROLL)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Adjustment to portfolio (−)', 'Adjustment to portfolio (+)', 'Closing', 'Contracts', 'Interest', 'Source', 'Comments'])
     expect(labelsFor(withLayout(moveExtraction(FINLOC), 'move-trust-servicer-report-v1'))).toBe(LABELS)
     expect(labelsFor(undefined)).toBe(LABELS)
   })
