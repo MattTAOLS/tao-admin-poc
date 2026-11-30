@@ -337,7 +337,8 @@
                 "type": "number"
               },
               "interest": {
-                "type": "number"
+                "type": "number",
+                "description": "Unchanged in wave F: the income figure each template has always stored (on MOVE Trust layouts interest collections plus prepayment penalties, plus other interest where the yield formula counts it). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
               },
               "recoveries": {
                 "type": "number"
@@ -502,6 +503,27 @@
                   "null"
                 ],
                 "description": "signed tranche contract balance adjustment where the layout prints it (Meridian servicer report)"
+              },
+              "interest_collections": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the interest collections column as printed. A component of the income the report counts; not part of the balance roll-forward."
+              },
+              "prepayment_penalties": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the prepayment penalties column as printed (also printed as prepayment excess, or prepayment fees and penalties). Income; not part of the balance roll-forward."
+              },
+              "other_interest": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the other interest column, on layouts that print one. Income; not part of the balance roll-forward."
               }
             },
             "additionalProperties": true
@@ -637,7 +659,8 @@
               "type": "number"
             },
             "interest": {
-              "type": "number"
+              "type": "number",
+              "description": "Unchanged in wave F: the income figure each template has always stored (on MOVE Trust layouts interest collections plus prepayment penalties, plus other interest where the yield formula counts it). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
             },
             "recoveries": {
               "type": "number"
@@ -729,6 +752,27 @@
                 "null"
               ],
               "description": "upward part of the signed portfolio / NBV adjustment, as a positive amount"
+            },
+            "interest_collections": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the interest collections column as printed. A component of the income the report counts; not part of the balance roll-forward."
+            },
+            "prepayment_penalties": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the prepayment penalties column as printed (also printed as prepayment excess, or prepayment fees and penalties). Income; not part of the balance roll-forward."
+            },
+            "other_interest": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the other interest column, on layouts that print one. Income; not part of the balance roll-forward."
             }
           },
           "additionalProperties": true,

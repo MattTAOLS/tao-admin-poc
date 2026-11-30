@@ -223,6 +223,13 @@ the Lead's. Two points still need Matt, marked "Open".
    **Open (Matt):** should the income group show to partners too, or stay on the TAO review screen only? Until
    answered, build it for the review screen only.
 
+   **Decided by Matt, 2026-11-30: partners see the income group too.** Contract (same day): `tranche_balance` and
+   each `period_history` row gain optional `interest_collections`, `prepayment_penalties` and `other_interest`.
+   `interest` is unchanged. Found while writing the contract: on MOVE Trust layouts `interest` already holds
+   interest collections plus prepayment penalties (the effective-yield numerator, corrected 2026-10-09), so the
+   penalties were inside the Interest figure, not missing. Months published before this change carry only
+   `interest`; the screens say so and do not split them.
+
 3. **What a manager sees (T-13). Answered: not a bug.**
    Testers: "The example being considered is based on the information BOAT, as the Manager, has access to today.
    If originators (e.g., Essex) were given access to the portal in the future, their access would be limited to
