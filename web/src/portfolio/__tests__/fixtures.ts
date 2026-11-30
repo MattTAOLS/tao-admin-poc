@@ -69,3 +69,25 @@ export function apiCorrectedDeal(version?: number): Deal {
     data_corrections: [...(base.data_corrections ?? []), manual],
   }
 }
+
+/** Wave F (tester decision 2): the income split. The real Dynamic Capital object with one deliberate change: the
+ * existing `interest` of a row is split into parts that sum to it (in cents). `penalties` and `other` are the only
+ * figures added; interest collections is what is left. `interest` itself is unchanged. */
+export const SPLIT_DEAL = 'move-trust-dynamic-capital'
+const cents = (v: number) => Math.round(v * 100)
+export function splitIncome<T extends { interest: number }>(row: T, penalties: number, other?: number) {
+  const rest = (cents(row.interest) - cents(penalties) - cents(other ?? 0)) / 100
+  return { ...row, interest_collections: rest, prepayment_penalties: penalties, ...(other === undefined ? {} : { other_interest: other }) }
+}
+const PENALTIES = [41210.55, 38770.02, 52340.9, 44015.37]
+/** `split`: which period_history rows (by index, oldest first) carry the split. The current month is the last row;
+ * tranche_balance carries the split when that row does. `other`: the other interest figure on split rows. */
+export function apiSplitDeal(split: number[], other?: number): Deal {
+  const base = apiDeal(SPLIT_DEAL)
+  const last = base.period_history.length - 1
+  return {
+    ...base,
+    period_history: base.period_history.map((r, i) => split.includes(i) ? splitIncome(r, PENALTIES[i], other) : r),
+    tranche_balance: split.includes(last) ? splitIncome(base.tranche_balance, PENALTIES[last], other) : base.tranche_balance,
+  }
+}

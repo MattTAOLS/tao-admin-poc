@@ -14,6 +14,7 @@ const FIELD: Record<string, string> = {
   opening_balance: 'Opening balance', closing_balance: 'Closing balance', opening: 'Opening', closing: 'Closing',
   opening_amount: 'Opening amount', closing_amount: 'Closing amount', principal: 'Principal', principal_prepayments: 'Prepayments',
   losses: 'Losses', interest: 'Interest', recoveries: 'Recoveries', charge_off: 'Charge-off',
+  interest_collections: 'Interest collections', prepayment_penalties: 'Prepayment penalties', other_interest: 'Other interest',
   opening_contracts: 'Opening contracts', closing_contracts: 'Closing contracts', current_0_30: 'Current (0–30)',
   days_31_60: '31–60 days', days_61_90: '61–90 days', written_off: 'Written off', cumulative_net_losses: 'Cumulative net losses',
   cnl_ratio_pct: 'CNL ratio', current_value: 'Value', threshold: 'Threshold', utilization_pct: 'Utilization', value: 'Value',
