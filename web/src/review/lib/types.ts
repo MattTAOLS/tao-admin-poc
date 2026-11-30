@@ -216,6 +216,17 @@ export type AppUser = { id: string; email: string; name: string; role: string; p
 /** contracts/openapi.yaml › Me: user is null in demo mode (no X-User). */
 export type Me = { user: AppUser | null; role: string; partner_slug: string | null }
 
+/** contracts/openapi.yaml › DealLabels (wave F, tester decision 1). `effective`: every key of contracts/labels.json with
+ * the name to show for the deal (the deal's own label, else the layout's name, else the default). */
+export type DealLabels = {
+  deal_slug: string
+  layout: string | null
+  labels: Record<string, string>
+  effective: Record<string, string>
+  updated_at?: string | null
+  updated_by?: string | null
+}
+
 export type RecipientChannel = 'in_app' | 'email'
 export type NotReason = 'not_subscribed' | 'deactivated' | 'not_visible' | 'switched_off' | 'partner_notifications_off'
 export type Recipients = {

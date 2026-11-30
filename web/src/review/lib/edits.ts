@@ -6,6 +6,7 @@ import { getPointer } from './provenance'
 import { pointerLabel } from './corrections'
 import { count, covenantValue, money, pct, ratio } from './format'
 import type { Correction, Extraction, Finding, ValueEdit } from './types'
+import { builtInName, type EffectiveLabels } from './labels'
 
 /** Edit and correction reasons: at least 10 characters (decision B6). Reverts keep the override minimum of 3. */
 export const MIN_EDIT_REASON = 10
@@ -127,14 +128,18 @@ export function rulesReading(findings: Finding[] | undefined, ptr: string): stri
   return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
 }
 
-/** Every number the extraction read from a page, for the correction value picker: pointer, label and page. */
-export type Candidate = { pointer: string; label: string; page: number | null }
-export function numericCandidates(ex: Extraction | undefined): Candidate[] {
+/** Every number the extraction read from a page, for the correction value picker: pointer, label and page.
+ * `label` uses the deal's names when they are loaded. `also`: the other names the search finds the value by (the
+ * label without deal names, and the built-in row or column name), so a reviewer who knows either name finds it. */
+export type Candidate = { pointer: string; label: string; page: number | null; also?: string[] }
+export function numericCandidates(ex: Extraction | undefined, names?: EffectiveLabels): Candidate[] {
   if (!ex) return []
   const out: Candidate[] = []
   for (const [ptr, src] of Object.entries(ex.sources ?? {})) {
     if (typeof getPointer(ex.deal, ptr) !== 'number') continue
-    out.push({ pointer: ptr, label: pointerLabel(ex.deal, ptr), page: typeof src?.page === 'number' ? src.page : null })
+    const label = pointerLabel(ex.deal, ptr, names)
+    const also = [pointerLabel(ex.deal, ptr), builtInName(ex, ptr)].filter((x): x is string => !!x && x !== label)
+    out.push({ pointer: ptr, label, page: typeof src?.page === 'number' ? src.page : null, ...(also.length ? { also } : {}) })
   }
   return out.sort((a, b) => (a.page ?? 999) - (b.page ?? 999) || a.label.localeCompare(b.label))
 }
@@ -143,7 +148,7 @@ export function searchCandidates(list: Candidate[], q: string, max = 12): Candid
   const t = q.trim().toLowerCase()
   if (!t) return []
   const page = /^(?:p\.?|page)\s*(\d+)$/.exec(t)
-  return list.filter(c => (page ? c.page === Number(page[1]) : c.label.toLowerCase().includes(t))).slice(0, max)
+  return list.filter(c => (page ? c.page === Number(page[1]) : c.label.toLowerCase().includes(t) || !!c.also?.some(a => a.toLowerCase().includes(t)))).slice(0, max)
 }
 
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
@@ -155,4 +160,4 @@ export function blockText(n: number | undefined) {
 }
 
 /** Label for a pointer in tables and dialogs. */
-export const labelFor = (ex: Extraction | undefined, ptr: string) => pointerLabel(ex?.deal, ptr)
+export const labelFor = (ex: Extraction | undefined, ptr: string, names?: EffectiveLabels) => pointerLabel(ex?.deal, ptr, names)

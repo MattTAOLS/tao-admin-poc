@@ -1,5 +1,7 @@
-/** Every row and column name of Extracted values, in one place. `labelsFor(ex)` is the only way the panel reads a
- * name, so a later per-deal label override (tester feedback decision 1) replaces names here and nowhere else.
+/** Every row and column name of Extracted values, in one place. `labelsFor(ex, effective)` is the only way the panel
+ * reads a name. Tester decision 1: `effective` is the deal's own names from GET /master/deals/{deal_slug}/labels
+ * (contracts/labels.json holds the keys, `<section>.<name>` as in LABELS). It is the top layer; LAYOUT_LABELS and LABELS
+ * stay as the fallback while that request loads, if it fails, and for a key it does not return.
  *
  * LAYOUT_LABELS: where a SetRep layout prints one signed adjustment column, the extraction splits it into a decrease
  * (`charge_off`) and an increase (`adjustment_increase`) for rule R05. Those two columns take the printed column's
@@ -155,7 +157,20 @@ export const LAYOUT_LABELS: Record<string, Override> = {
   // The servicer report prints "Charge-Off Contracts" and "Tranche Contract Balance Adjustment": LABELS as they are.
 }
 
-export function labelsFor(ex?: Pick<Extraction, 'meta'>): Labels {
+/** `effective` of DealLabels: catalogue key ("rollforward.charge_off") to the name to show for the deal. */
+export type EffectiveLabels = Readonly<Record<string, string>>
+
+/** Prose in LABELS that is not a row or column name. Not in contracts/labels.json and never replaced by a deal label. */
+export const PROSE_KEYS: ReadonlySet<string> = new Set(['balances.of_which', 'rollforward.income_group', 'rollforward.interest_earlier', 'rollforward.interest_earlier_note'])
+
+/** The deal's name for a catalogue key, when the API returned one. */
+export function dealName(effective: EffectiveLabels | undefined, key: string | null | undefined): string | undefined {
+  if (!effective || !key || PROSE_KEYS.has(key)) return undefined
+  const v = effective[key]
+  return typeof v === 'string' && v.trim() ? v : undefined
+}
+
+function builtIn(ex?: Pick<Extraction, 'meta'>): Labels {
   const meta = (ex?.meta ?? {}) as { layout?: unknown; template_id?: unknown }
   const id = typeof meta.layout === 'string' ? meta.layout : typeof meta.template_id === 'string' ? meta.template_id : ''
   const over = LAYOUT_LABELS[id]
@@ -163,4 +178,60 @@ export function labelsFor(ex?: Pick<Extraction, 'meta'>): Labels {
   const out = { ...LABELS } as { -readonly [S in keyof Labels]: Labels[S] }
   for (const s of Object.keys(over) as (keyof Labels)[]) Object.assign(out, { [s]: { ...LABELS[s], ...over[s] } })
   return out
+}
+
+/** The names to show: effective[key] where the API returned one, else the layout's name, else LABELS. */
+export function labelsFor(ex?: Pick<Extraction, 'meta'>, effective?: EffectiveLabels): Labels {
+  const base = builtIn(ex)
+  if (!effective) return base
+  let out: Record<string, Record<string, string>> | null = null
+  for (const s of Object.keys(base) as (keyof Labels)[]) {
+    const names = base[s] as Record<string, string>
+    for (const k of Object.keys(names)) {
+      const v = dealName(effective, `${s}.${k}`)
+      if (v === undefined || v === names[k]) continue
+      out ??= { ...base }
+      if (out[s] === names) out[s] = { ...names }
+      out[s][k] = v
+    }
+  }
+  return (out as Labels | null) ?? base
+}
+
+// Where a value of the deal object is named in the catalogue. The panel (components/ExtractedValues.tsx) reads the same
+// keys for the same pointers.
+const ROOT_SECTION: Record<string, keyof Labels> = {
+  tranche_balance: 'balances', tranche_amount: 'balances', program: 'balances', warehouse: 'balances', total_enhancement: 'balances',
+  period_history: 'rollforward', contracts: 'contracts', aging_history: 'aging', cnl_by_period: 'losses', covenants: 'covenants',
+  financial_ratios: 'ratios', ratio_history: 'ratio_history',
+}
+const WHOLE: Record<string, string> = {
+  '/prior_closing_tranche_balance': 'balances.prior_closing_balance', '/prior_closing_contracts': 'contracts.prior_closing_contracts',
+}
+const ROOT_GROUP: Record<string, string> = {
+  tranche_balance: 'balances.tranche_balance', tranche_amount: 'balances.tranche_amount', program: 'balances.facility',
+  warehouse: 'balances.warehouse', total_enhancement: 'balances.enhancement',
+}
+const isIndex = (t: string) => /^\d+$/.test(t)
+
+/** The catalogue key that names a value: "/period_history/3/charge_off" → "rollforward.charge_off". Null for a row, a
+ * group, or a value the panel has no name for. */
+export function labelKey(ptr: string): string | null {
+  if (WHOLE[ptr]) return WHOLE[ptr]
+  const toks = ptr.split('/').slice(1)
+  const section = ROOT_SECTION[toks[0]]
+  const fields = toks.slice(1).filter(t => !isIndex(t))
+  if (!section || fields.length !== 1 || isIndex(toks[toks.length - 1])) return null
+  const key = `${section}.${fields[0]}`
+  return Object.prototype.hasOwnProperty.call(LABELS[section], fields[0]) && !PROSE_KEYS.has(key) ? key : null
+}
+/** The catalogue key of the group a pointer starts in ("/program/…" → "balances.facility"), if it has one. */
+export const groupKey = (root: string): string | null => ROOT_GROUP[root] ?? null
+
+/** The built-in name of a value (layout name, else LABELS), as the panel shows it without deal labels. */
+export function builtInName(ex: Pick<Extraction, 'meta'> | undefined, ptr: string): string | undefined {
+  const key = labelKey(ptr)
+  if (!key) return undefined
+  const [s, k] = key.split('.')
+  return (builtIn(ex) as Record<string, Record<string, string>>)[s]?.[k]
 }
