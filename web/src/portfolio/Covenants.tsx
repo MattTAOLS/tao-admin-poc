@@ -1,5 +1,6 @@
 import { CovenantPill, DataTable, type Column } from '@/design/components'
 import { TREND, covKind } from './fmt'
+import { nameFor, type Labels } from './labels'
 import { Num } from './Num'
 import { covenantTrendTone } from './polarity'
 import type { Covenant } from './types'
@@ -53,16 +54,17 @@ export function CovenantDetail({ c, prior, field, priorField, status }: { c: Cov
 type Row = { c: Covenant; i: number }
 
 /** Deal page covenant table with legal reference and description. */
-export function CovenantTable({ covenants }: { covenants: Covenant[] }) {
+export function CovenantTable({ covenants, labels }: { covenants: Covenant[]; labels?: Labels }) {
+  const n = (field: string, own: string) => nameFor(labels, `covenants.${field}`, own)
   const rows: Row[] = covenants.map((c, i) => ({ c, i }))
   const cols: Column<Row>[] = [
-    { key: 'ref', header: 'Legal ref', render: r => <span className="pf-nowrap">{r.c.legal_ref}</span>, width: 120 },
-    { key: 'desc', header: 'Covenant', render: r => <><div>{r.c.description}</div><div className="pf-muted pf-small">{r.c.category}{r.c.note ? ` · ${r.c.note}` : ''}</div></> },
-    { key: 'value', header: 'Value', numeric: true, render: r => <Num v={r.c.current_value} kind={covKind(r.c)} field={`covenants.${r.i}.current_value`} /> },
-    { key: 'threshold', header: 'Threshold', numeric: true, render: r => <>{r.c.kind === 'floor' && <span className="pf-muted pf-small">min </span>}<Num v={r.c.threshold} kind={covKind(r.c)} field={`covenants.${r.i}.threshold`} /></> },
+    { key: 'ref', header: n('legal_ref', 'Legal ref'), render: r => <span className="pf-nowrap">{r.c.legal_ref}</span>, width: 120 },
+    { key: 'desc', header: n('description', 'Covenant'), render: r => <><div>{r.c.description}</div><div className="pf-muted pf-small">{r.c.category}{r.c.note ? ` · ${r.c.note}` : ''}</div></> },
+    { key: 'value', header: n('current_value', 'Value'), numeric: true, render: r => <Num v={r.c.current_value} kind={covKind(r.c)} field={`covenants.${r.i}.current_value`} /> },
+    { key: 'threshold', header: n('threshold', 'Threshold'), numeric: true, render: r => <>{r.c.kind === 'floor' && <span className="pf-muted pf-small">min </span>}<Num v={r.c.threshold} kind={covKind(r.c)} field={`covenants.${r.i}.threshold`} /></> },
     { key: 'util', header: 'Utilization', numeric: true, render: r => <Num v={r.c.utilization_pct} kind="pct" field={`covenants.${r.i}.utilization_pct`} /> },
     { key: 'trend', header: 'Trend', render: r => <Trend trend={r.c.trend} kind={r.c.kind} /> },
-    { key: 'status', header: 'Status', render: r => <CovenantPill status={r.c.status} size="sm" /> },
+    { key: 'status', header: n('status', 'Status'), render: r => <CovenantPill status={r.c.status} size="sm" /> },
   ]
   return <DataTable columns={cols} rows={rows} rowKey={r => String(r.i)} caption="Covenant tests" captionHidden density="compact" />
 }
