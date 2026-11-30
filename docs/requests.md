@@ -707,3 +707,13 @@ The Lead reads this at every merge.
   check, Finloc roll-forward links), the note template in Publish, and Run now messages; new screenshots.
 - 2026-11-27 — Lead to Extraction (wave F): `test_m5_move_trust_printed_change[TLFC_LP-202607]` asserts a negative
   printed change; the page prints 156 and the read-back confirms it. Fix the test or the reading.
+- 2026-11-30 — Lead to Design System (wave F): a column-group header option on `DataTable` (one spanning header
+  over some columns, sticky with the header row). The review Roll-forward and the partner Balance history table
+  left `DataTable` for a plain table to get the "Income (not part of the balance)" group; the partner table lost
+  its sticky header.
+- 2026-11-30 — Lead to Data & API (wave F): the published deal carries no layout or template id, so the partner
+  page cannot name Charge-off per layout as the review page does (`meta.layout`). Copy `meta.layout` onto the
+  publication (contract change, Lead) if the per-deal labels work does not replace this.
+- 2026-11-30 — Lead to Rules (wave F): no rule reads the income parts. Possible check: `interest` equals the sum
+  of the leaves in `sources[/tranche_balance/interest].derived_from`. Not on F-PIL or the servicer report, where
+  `interest` is a plain read.

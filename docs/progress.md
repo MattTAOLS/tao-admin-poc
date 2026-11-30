@@ -1947,3 +1947,34 @@ different heights; tables scroll sideways a little more at 1440 px as a result).
 Checks on the merge: web 876 passed, 17 skipped, tsc clean (before the one-line CSS seam). Seen in a browser on
 the real stack: Finloc July review page, the Correct a value dialog on Dynamic June (a value picked, nothing
 sent), Upload report for Dynamic, the News runs list.
+
+## Lead: wave F, income columns (tester decision 2), merged on `integration/wave-f` (2026-11-30)
+
+Decision: show Interest and Prepayment penalties separately from the balance columns, to partners too.
+Contract: `tranche_balance` and each `period_history` row may carry `interest_collections`,
+`prepayment_penalties`, `other_interest`. `interest` is unchanged.
+
+What `interest` holds, per layout (Extraction, all 48 samples): F-PIL 2.0 and the Meridian servicer report:
+interest collections only. Standard MOVE Trust (Dynamic, Essex, Vault, TPine): collections plus the prepayment
+column ("Prepayment Excess" on Dynamic, "Prepayment Fees and Penalties" on TPine). Multicurrency (Finloc) and
+guarantor (TLFC LP, TLFC Loans): collections plus penalties; other interest is printed and not counted. TLFC
+Leases: collections plus penalties plus other interest.
+
+Extraction: the three columns are written as printed on `tranche_balance` and the current `period_history` row
+(absent where the layout does not print the column); `interest` is derived from the parts it counts, with op sum.
+Per currency on Finloc. 38,683 pre-existing leaves unchanged over 48 samples; source links 0 failed, 0 not
+verifiable. Carried history rows are not back-filled.
+UI-Review and UI-Partner: column group "Income (not part of the balance)" after Contracts in the Roll-forward /
+Balance history table: Interest collections, Prepayment penalties, Other interest (when any month is non-zero),
+and "Interest (earlier reports)" for months without the split, with a line saying so. With no split at all the
+group is one "Interest" column. Under Balances the printed lines sit beneath Interest, prefixed "as printed:"
+(not "of which": they are not always parts of it).
+Both tables are now plain tables on `ds-table` classes, because `DataTable` has no grouped header.
+
+Checks on the merge: web 899 passed, 17 skipped, tsc clean; extraction default 258 passed, 95 skipped;
+worker/validate 40; API 533 passed, 9 skipped; contracts pass. Rules not re-run on the merge (Extraction ran 240
+passed, 1 skipped on its branch). Seen in a browser: TLFC LP July extracted through the stack (1,116 of 1,116
+links verified; interest 894,011.31 = collections 894,011.31 + penalties 0.00; other interest 10,773.94 shown,
+not counted), review page Roll-forward and Balances; the partner deal page for Dynamic June (one Interest
+column). Not seen: a published month with the split on the partner page (nothing was published).
+Open: the Roll-forward is 1,784 px wide on TLFC LP, so the income group needs a sideways scroll at 1440 px.
