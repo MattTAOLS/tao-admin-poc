@@ -209,6 +209,11 @@ the Lead's. Two points still need Matt, marked "Open".
    **Open (Matt):** confirm the reading "labels per deal, edited by TAO Admin, parsing unchanged", and whether
    partners see the same labels as TAO.
 
+   **Decided by Matt, 2026-11-30: build it as read** (labels per deal, edited by TAO Admin, parsing unchanged).
+   Partners see the same labels as TAO: assumed by the Lead, since one deal with two names is what the testers
+   wanted to avoid; say so if not. Contract: `contracts/labels.json` (103 keys, with the per-layout names),
+   `GET`/`PUT /master/deals/{deal_slug}/labels`, `PublishedDeal.labels`, migration 017.
+
 2. **Interest and Prepayment Penalties (T-08). Answered: show them, separately from the principal columns.**
    Testers: "The suggested approach of showing them separately within the Roll-forward makes sense. The main
    objective is to ensure the information is complete and consistent with the SETTREP. Presumably, the

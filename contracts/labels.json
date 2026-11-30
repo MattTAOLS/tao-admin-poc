@@ -1,0 +1,533 @@
+{
+  "$comment": "Wave F, tester decision 1. The names of the rows and columns of a deal's tables. A TAO Admin can replace any of them per deal (PUT /master/deals/{deal_slug}/labels). The name shown for a key is: the deal's own label, else layouts[<layout of the deal's latest extraction>], else default. Keys are fixed here; a label changes a name on screen and nothing else (no parsing, no rule).",
+  "version": 1,
+  "max_length": 60,
+  "keys": [
+    {
+      "key": "balances.tranche_balance",
+      "group": "Balances",
+      "default": "Tranche balance"
+    },
+    {
+      "key": "balances.opening",
+      "group": "Balances",
+      "default": "Opening"
+    },
+    {
+      "key": "balances.prior_closing_balance",
+      "group": "Balances",
+      "default": "Prior closing balance"
+    },
+    {
+      "key": "balances.principal",
+      "group": "Balances",
+      "default": "Principal"
+    },
+    {
+      "key": "balances.principal_prepayments",
+      "group": "Balances",
+      "default": "Principal prepayments"
+    },
+    {
+      "key": "balances.losses",
+      "group": "Balances",
+      "default": "Defaults / losses"
+    },
+    {
+      "key": "balances.recoveries",
+      "group": "Balances",
+      "default": "Recoveries"
+    },
+    {
+      "key": "balances.interest",
+      "group": "Balances",
+      "default": "Interest"
+    },
+    {
+      "key": "balances.interest_collections",
+      "group": "Balances",
+      "default": "Interest collections"
+    },
+    {
+      "key": "balances.prepayment_penalties",
+      "group": "Balances",
+      "default": "Prepayment penalties"
+    },
+    {
+      "key": "balances.other_interest",
+      "group": "Balances",
+      "default": "Other interest"
+    },
+    {
+      "key": "balances.closing",
+      "group": "Balances",
+      "default": "Closing"
+    },
+    {
+      "key": "balances.change_abs",
+      "group": "Balances",
+      "default": "Change"
+    },
+    {
+      "key": "balances.change_pct",
+      "group": "Balances",
+      "default": "Change %"
+    },
+    {
+      "key": "balances.tranche_amount",
+      "group": "Balances",
+      "default": "Tranche amount"
+    },
+    {
+      "key": "balances.facility",
+      "group": "Balances",
+      "default": "Facility"
+    },
+    {
+      "key": "balances.program_limit",
+      "group": "Balances",
+      "default": "Facility limit"
+    },
+    {
+      "key": "balances.maximum_program_limit",
+      "group": "Balances",
+      "default": "Maximum facility limit"
+    },
+    {
+      "key": "balances.program_amount",
+      "group": "Balances",
+      "default": "Amount outstanding"
+    },
+    {
+      "key": "balances.unused_facility",
+      "group": "Balances",
+      "default": "Unused facility"
+    },
+    {
+      "key": "balances.program_utilization_pct",
+      "group": "Balances",
+      "default": "Utilization"
+    },
+    {
+      "key": "balances.warehouse",
+      "group": "Balances",
+      "default": "Warehouse"
+    },
+    {
+      "key": "balances.maximum_warehouse_facility_limit",
+      "group": "Balances",
+      "default": "Warehouse limit"
+    },
+    {
+      "key": "balances.opening_advances_outstanding",
+      "group": "Balances",
+      "default": "Opening advances"
+    },
+    {
+      "key": "balances.closing_advances_outstanding",
+      "group": "Balances",
+      "default": "Closing advances"
+    },
+    {
+      "key": "balances.enhancement",
+      "group": "Balances",
+      "default": "Enhancement"
+    },
+    {
+      "key": "balances.total_enhancement_amount",
+      "group": "Balances",
+      "default": "Total enhancement"
+    },
+    {
+      "key": "balances.total_enhancement_pct",
+      "group": "Balances",
+      "default": "Total enhancement %"
+    },
+    {
+      "key": "rollforward.period",
+      "group": "Roll-forward by month",
+      "default": "Period"
+    },
+    {
+      "key": "rollforward.opening_balance",
+      "group": "Roll-forward by month",
+      "default": "Opening"
+    },
+    {
+      "key": "rollforward.principal",
+      "group": "Roll-forward by month",
+      "default": "Principal"
+    },
+    {
+      "key": "rollforward.principal_prepayments",
+      "group": "Roll-forward by month",
+      "default": "Prepayments"
+    },
+    {
+      "key": "rollforward.new_funded",
+      "group": "Roll-forward by month",
+      "default": "New funded"
+    },
+    {
+      "key": "rollforward.losses",
+      "group": "Roll-forward by month",
+      "default": "Losses"
+    },
+    {
+      "key": "rollforward.charge_off",
+      "group": "Roll-forward by month",
+      "default": "Charge-off",
+      "layouts": {
+        "move-trust-settrep-guarantor-v1": "Adjustment to portfolio (−)",
+        "move-trust-settrep-multicurrency-v1": "Adjustment to portfolio (−)",
+        "move-trust-settrep-standard-v1": "NBV adjustment (−)",
+        "fpil-2.0-settrep-v1": "NPV adjustment"
+      }
+    },
+    {
+      "key": "rollforward.ineligible_buyback",
+      "group": "Roll-forward by month",
+      "default": "Ineligible buyback"
+    },
+    {
+      "key": "rollforward.adjustment_increase",
+      "group": "Roll-forward by month",
+      "default": "Upward adjustment",
+      "layouts": {
+        "move-trust-settrep-guarantor-v1": "Adjustment to portfolio (+)",
+        "move-trust-settrep-multicurrency-v1": "Adjustment to portfolio (+)",
+        "move-trust-settrep-standard-v1": "NBV adjustment (+)"
+      }
+    },
+    {
+      "key": "rollforward.balance_adjustment",
+      "group": "Roll-forward by month",
+      "default": "Balance adjustment"
+    },
+    {
+      "key": "rollforward.closing_balance",
+      "group": "Roll-forward by month",
+      "default": "Closing"
+    },
+    {
+      "key": "rollforward.closing_contracts",
+      "group": "Roll-forward by month",
+      "default": "Contracts"
+    },
+    {
+      "key": "rollforward.interest_collections",
+      "group": "Roll-forward by month",
+      "default": "Interest collections"
+    },
+    {
+      "key": "rollforward.prepayment_penalties",
+      "group": "Roll-forward by month",
+      "default": "Prepayment penalties"
+    },
+    {
+      "key": "rollforward.other_interest",
+      "group": "Roll-forward by month",
+      "default": "Other interest"
+    },
+    {
+      "key": "rollforward.interest",
+      "group": "Roll-forward by month",
+      "default": "Interest"
+    },
+    {
+      "key": "contracts.opening",
+      "group": "Contracts",
+      "default": "Opening"
+    },
+    {
+      "key": "contracts.closing",
+      "group": "Contracts",
+      "default": "Closing"
+    },
+    {
+      "key": "contracts.change_abs",
+      "group": "Contracts",
+      "default": "Change"
+    },
+    {
+      "key": "contracts.change_pct",
+      "group": "Contracts",
+      "default": "Change %"
+    },
+    {
+      "key": "contracts.prior_closing_contracts",
+      "group": "Contracts",
+      "default": "Prior closing contracts"
+    },
+    {
+      "key": "aging.period",
+      "group": "Aging",
+      "default": "Period"
+    },
+    {
+      "key": "aging.current_0_30",
+      "group": "Aging",
+      "default": "0–30 days"
+    },
+    {
+      "key": "aging.days_31_60",
+      "group": "Aging",
+      "default": "31–60"
+    },
+    {
+      "key": "aging.days_61_90",
+      "group": "Aging",
+      "default": "61–90"
+    },
+    {
+      "key": "aging.payment_deferral",
+      "group": "Aging",
+      "default": "Payment deferral"
+    },
+    {
+      "key": "aging.written_off",
+      "group": "Aging",
+      "default": "Written off"
+    },
+    {
+      "key": "aging.closing_balance",
+      "group": "Aging",
+      "default": "Closing"
+    },
+    {
+      "key": "aging.cumulative_net_losses",
+      "group": "Aging",
+      "default": "CNL"
+    },
+    {
+      "key": "aging.reconciles",
+      "group": "Aging",
+      "default": "Reconciles"
+    },
+    {
+      "key": "losses.period",
+      "group": "Cumulative net losses",
+      "default": "Vintage"
+    },
+    {
+      "key": "losses.annual_period",
+      "group": "Cumulative net losses",
+      "default": "Annual period"
+    },
+    {
+      "key": "losses.semi_annual_period",
+      "group": "Cumulative net losses",
+      "default": "Semi-annual period"
+    },
+    {
+      "key": "losses.advance_range",
+      "group": "Cumulative net losses",
+      "default": "Advances"
+    },
+    {
+      "key": "losses.tranches",
+      "group": "Cumulative net losses",
+      "default": "Tranches"
+    },
+    {
+      "key": "losses.tranches_originated",
+      "group": "Cumulative net losses",
+      "default": "Tranches originated"
+    },
+    {
+      "key": "losses.original_finance_contract_npv",
+      "group": "Cumulative net losses",
+      "default": "Original NPV"
+    },
+    {
+      "key": "losses.original_finance_contract_nbv",
+      "group": "Cumulative net losses",
+      "default": "Original NBV"
+    },
+    {
+      "key": "losses.tranche_balance_funded",
+      "group": "Cumulative net losses",
+      "default": "Balance funded"
+    },
+    {
+      "key": "losses.period_original_balance",
+      "group": "Cumulative net losses",
+      "default": "Period original balance"
+    },
+    {
+      "key": "losses.gross_losses",
+      "group": "Cumulative net losses",
+      "default": "Gross losses"
+    },
+    {
+      "key": "losses.actual_recoveries",
+      "group": "Cumulative net losses",
+      "default": "Recoveries"
+    },
+    {
+      "key": "losses.estimated_recoveries",
+      "group": "Cumulative net losses",
+      "default": "Est. recoveries"
+    },
+    {
+      "key": "losses.current_period_losses",
+      "group": "Cumulative net losses",
+      "default": "Current period losses"
+    },
+    {
+      "key": "losses.losses_allocated",
+      "group": "Cumulative net losses",
+      "default": "Losses allocated"
+    },
+    {
+      "key": "losses.period_cumulative_net_losses",
+      "group": "Cumulative net losses",
+      "default": "Period CNL"
+    },
+    {
+      "key": "losses.cumulative_net_losses",
+      "group": "Cumulative net losses",
+      "default": "CNL"
+    },
+    {
+      "key": "losses.cnl_ratio_pct",
+      "group": "Cumulative net losses",
+      "default": "CNL ratio"
+    },
+    {
+      "key": "losses.cnl_ratio_reported_pct",
+      "group": "Cumulative net losses",
+      "default": "Reported ratio"
+    },
+    {
+      "key": "losses.cnl_limit",
+      "group": "Cumulative net losses",
+      "default": "Limit"
+    },
+    {
+      "key": "losses.event_of_default_trigger_pct",
+      "group": "Cumulative net losses",
+      "default": "Default trigger"
+    },
+    {
+      "key": "losses.spread_pct",
+      "group": "Cumulative net losses",
+      "default": "Spread"
+    },
+    {
+      "key": "losses.cnl_within_limit",
+      "group": "Cumulative net losses",
+      "default": "Within"
+    },
+    {
+      "key": "losses.cnl_limit_is_exception",
+      "group": "Cumulative net losses",
+      "default": "Limit by exception"
+    },
+    {
+      "key": "covenants.legal_ref",
+      "group": "Covenants",
+      "default": "Ref"
+    },
+    {
+      "key": "covenants.description",
+      "group": "Covenants",
+      "default": "Test"
+    },
+    {
+      "key": "covenants.kind",
+      "group": "Covenants",
+      "default": "Kind"
+    },
+    {
+      "key": "covenants.current_value",
+      "group": "Covenants",
+      "default": "Value"
+    },
+    {
+      "key": "covenants.threshold",
+      "group": "Covenants",
+      "default": "Threshold"
+    },
+    {
+      "key": "covenants.status",
+      "group": "Covenants",
+      "default": "Status"
+    },
+    {
+      "key": "covenants.reported_triggered",
+      "group": "Covenants",
+      "default": "Report says"
+    },
+    {
+      "key": "ratios.group",
+      "group": "Financial ratios",
+      "default": "Group"
+    },
+    {
+      "key": "ratios.label",
+      "group": "Financial ratios",
+      "default": "Ratio"
+    },
+    {
+      "key": "ratios.value",
+      "group": "Financial ratios",
+      "default": "Value"
+    },
+    {
+      "key": "ratios.vintage",
+      "group": "Financial ratios",
+      "default": "Vintage"
+    },
+    {
+      "key": "ratio_history.month",
+      "group": "Ratio history",
+      "default": "Month"
+    },
+    {
+      "key": "ratio_history.delinquency_ratio_pct",
+      "group": "Ratio history",
+      "default": "Delinquency"
+    },
+    {
+      "key": "ratio_history.monthly_delinquency_ratio_pct",
+      "group": "Ratio history",
+      "default": "Monthly delinquency"
+    },
+    {
+      "key": "ratio_history.rolling_3month_loss_ratio_pct",
+      "group": "Ratio history",
+      "default": "Rolling 3-mo loss"
+    },
+    {
+      "key": "ratio_history.rolling_12month_loss_ratio_pct",
+      "group": "Ratio history",
+      "default": "Rolling 12-mo loss"
+    },
+    {
+      "key": "ratio_history.loss_ratio_pct",
+      "group": "Ratio history",
+      "default": "Loss ratio"
+    },
+    {
+      "key": "ratio_history.rvl_ratio_pct",
+      "group": "Ratio history",
+      "default": "RVL ratio"
+    },
+    {
+      "key": "ratio_history.interest_coverage_ratio",
+      "group": "Ratio history",
+      "default": "ICR"
+    },
+    {
+      "key": "ratio_history.debt_equity_ratio",
+      "group": "Ratio history",
+      "default": "Leverage"
+    },
+    {
+      "key": "ratio_history.total_equity",
+      "group": "Ratio history",
+      "default": "Total equity"
+    }
+  ]
+}
