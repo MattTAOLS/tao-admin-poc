@@ -25,7 +25,7 @@ from .. import mapper
 from ..derive import Series, _month_key, _prev_mon_yy, _prev_month, _status, _threshold, _trend, _ym, parse_long_date, slugify
 from ..mapper import F, Doc, Parsed, _all_numeric, _first_number_after, _norm_ref
 from ..parse import DASHES, Cell, _edge, cells, is_advance_date, is_month, is_number, row_cells
-from ..provenance import Recorder, covenant_inputs, covenant_lines
+from ..provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, norm
 
 log = logging.getLogger("extract.multicurrency")
@@ -464,8 +464,8 @@ class _W:
         for p in ([ptrs] if isinstance(ptrs, str) else ptrs):
             self.rec.read(p, f)
 
-    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = ()):
-        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs))
+    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = (), op: str | None = None):
+        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs), op=op)
 
 
 def _spot(p: Parsed) -> Optional[F]:
@@ -541,19 +541,33 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
         def col(ts, c):
             return [t.get(c) for t in ts]
 
+        # wave F: the income columns the pages print, each written like the other activity fields (per currency
+        # under activity_by_currency, and the CAD-equivalent total on the row). They are written before interest:
+        # interest keeps its value (the interest_columns cells summed, as before) and names the component leaves
+        # as its inputs, where every one of its columns has a component leaf.
+        comps = {key: [c] for key, c in INCOME_COMPONENTS if c in sec["columns_before_yields"]}
+        parts = [key for key, cs in comps.items() if cs[0] in sec["interest_columns"]]
+        if len(parts) != len(sec["interest_columns"]):
+            parts = []
         acts = {"principal": ["principal"], "principal_prepayments": ["prepayments"], "losses": ["defaults"],
-                "interest": sec["interest_columns"], "recoveries": ["recoveries"]}
+                **comps, "interest": sec["interest_columns"], "recoveries": ["recoveries"]}
         ac = "activity_by_currency"
         for key, cs in acts.items():
             fc = [f for c in cs for f in col(cad, c)]
             fu = [f for c in cs for f in col(usd, c)]
             what = " + ".join(cs)
             vc, vu = _sum(fc), _sum(fu)
-            w.derived([f"{tb}/{ac}/{base}/{key}", f"{ph}/{ac}/{base}/{key}"], vc, f"{what}, {base} pages", fc)
-            w.derived([f"{tb}/{ac}/{foreign}/{key}", f"{ph}/{ac}/{foreign}/{key}"], vu, f"{what}, {foreign} pages", fu)
+            of = (lambda pre: [f"{pre}/{k}" for k in parts]) if key == "interest" and parts else None
+            op = "sum" if of else None
+            w.derived([f"{tb}/{ac}/{base}/{key}", f"{ph}/{ac}/{base}/{key}"], vc, f"{what}, {base} pages",
+                      of(f"{tb}/{ac}/{base}") if of else fc, op=op)
+            w.derived([f"{tb}/{ac}/{foreign}/{key}", f"{ph}/{ac}/{foreign}/{key}"], vu, f"{what}, {foreign} pages",
+                      of(f"{tb}/{ac}/{foreign}") if of else fu, op=op)
             w.derived([f"{tb}/{ac}/{foreign}_cad_equivalent/{key}", f"{ph}/{ac}/{foreign}_cad_equivalent/{key}"],
-                      vu * sp, f"{what}, {foreign} pages x spot rate", fu + [spot])
-            w.derived([f"{tb}/{key}", f"{ph}/{key}"], vc + vu * sp, f"{what}: {base} + {foreign} x spot rate", fc + fu + [spot])
+                      vu * sp, f"{what}, {foreign} pages x spot rate",
+                      of(f"{tb}/{ac}/{foreign}_cad_equivalent") if of else fu + [spot], op=op)
+            w.derived([f"{tb}/{key}", f"{ph}/{key}"], vc + vu * sp, f"{what}: {base} + {foreign} x spot rate",
+                      of(tb) if of else fc + fu + [spot], op=op)
         w.read([f"{tb}/{ac}/spot_rate", f"{ph}/{ac}/spot_rate"], spot)
 
         bc = "by_currency"

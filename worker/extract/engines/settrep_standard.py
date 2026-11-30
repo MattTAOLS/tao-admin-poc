@@ -23,7 +23,7 @@ from .. import mapper
 from ..derive import MONTHS, Series, _month_key, _prev_mon_yy, _prev_month, _status, _threshold, _trend, _ym, parse_long_date, slugify
 from ..mapper import F, Doc, Parsed, _all_numeric, _first_number_after, _pick_variant
 from ..parse import DASHES, Cell, _edge, cells, is_advance_date, is_month, is_number, row_cells
-from ..provenance import Recorder, covenant_inputs, covenant_lines
+from ..provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, norm
 
 log = logging.getLogger("extract.settrep_standard")
@@ -592,8 +592,8 @@ class _W:
         for p in ([ptrs] if isinstance(ptrs, str) else ptrs):
             self.rec.read(p, f)
 
-    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = ()):
-        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs))
+    def derived(self, ptrs, value, formula: str, inputs: Iterable[Optional[F]] = (), op: str | None = None):
+        self.rec.derived_many([ptrs] if isinstance(ptrs, str) else list(ptrs), value, formula, _ins(inputs), op=op)
 
 
 def _source_file(name: str, tpl: dict) -> str:
@@ -662,7 +662,11 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
             if len(fs) == 1:
                 w.read([f"{tb}/{key}", f"{ph}/{key}"], fs[0])
             else:
-                w.derived([f"{tb}/{key}", f"{ph}/{key}"], _sum(fs), " + ".join(cs) + " (Pool Balances row)", fs)
+                w.derived([f"{tb}/{key}", f"{ph}/{key}"], _sum(fs), " + ".join(cs) + " (Pool Balances row)", fs, op="sum")
+        # wave F: the income columns as printed (interest above is their sum, per period_fields.interest)
+        for key, col in INCOME_COMPONENTS:
+            if col in cols:
+                w.read([f"{tb}/{key}", f"{ph}/{key}"], bt.get(col))
         for k in ("by_currency", "activity_by_currency"):
             w.rec.const(f"{tb}/{k}", None, "single-currency facility")
             w.rec.const(f"{ph}/{k}", None, "single-currency facility")

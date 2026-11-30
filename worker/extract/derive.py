@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from .mapper import F, Parsed
-from .provenance import Recorder, covenant_inputs, covenant_lines
+from .provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from .status import status as _status      # one covenant-status function for every engine and rule R18
 from .text import norm
 
@@ -143,6 +143,10 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          ("principal_prepayments", "prepayments"), ("losses", "defaults"),
                          ("interest", "interest"), ("recoveries", "recoveries")]:
             rec.read(f"{tb}/{key}", ft.get(col))
+        # the income columns as printed (interest above is the interest collections column on this template)
+        for key, col in INCOME_COMPONENTS:
+            if col in ft:
+                rec.read(f"{tb}/{key}", ft[col])
         o, c = _v(ft.get("opening")), _v(ft.get("closing"))
         if o is not None and c is not None:
             rec.derived(f"{tb}/change_abs", c - o, "closing - opening", [ft["closing"], ft["opening"]])
@@ -270,6 +274,9 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
         # charge_off is the page-2 NPV adjustment, column i
         for key, col in (("new_funded", "new_funded"), ("charge_off", "charge_off"),
                          ("ineligible_buyback", "ineligible_buyback")):
+            if col in ft:
+                rec.read(f"{ph}/{key}", ft[col])
+        for key, col in INCOME_COMPONENTS:
             if col in ft:
                 rec.read(f"{ph}/{key}", ft[col])
         rec.read(f"{ph}/opening_amount", opening_amount)
