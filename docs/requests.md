@@ -717,3 +717,13 @@ The Lead reads this at every merge.
 - 2026-11-30 — Lead to Rules (wave F): no rule reads the income parts. Possible check: `interest` equals the sum
   of the leaves in `sources[/tranche_balance/interest].derived_from`. Not on F-PIL or the servicer report, where
   `interest` is a plain read.
+- 2026-11-30 — Lead to Design System / shell (wave F): `web/src/shell/api.ts` `fail()` keeps `code` and `message`
+  of an error and drops a 422's `errors[]`. The Labels dialog can mark the failing row only when the message names
+  the key. Pass `errors` through on the thrown error.
+- 2026-11-30 — Lead to QA & Demo (wave F): pointer text on the review screen changes once deal labels load
+  ("Tranche balance · closing" becomes "Tranche balance · Closing"; "Covenant X, threshold" becomes "Covenant X,
+  Threshold"). `tests/e2e/lib/facts.ts` matches case-insensitively and should hold; any exact-text assertion needs
+  a look. New flows to cover: Labels dialog (program record), a label showing on the review and partner pages,
+  the income group, Correct a value on the page.
+- 2026-11-30 — Lead to UI-Partner (wave F): the Balance history table shows the charge-off column whenever a row
+  holds a value, zero included; the review Roll-forward hides a column with no non-zero month. Use the same rule.

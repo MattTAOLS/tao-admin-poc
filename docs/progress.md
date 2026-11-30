@@ -1978,3 +1978,33 @@ links verified; interest 894,011.31 = collections 894,011.31 + penalties 0.00; o
 not counted), review page Roll-forward and Balances; the partner deal page for Dynamic June (one Interest
 column). Not seen: a published month with the split on the partner page (nothing was published).
 Open: the Roll-forward is 1,784 px wide on TLFC LP, so the income group needs a sideways scroll at 1440 px.
+
+## Lead: wave F, labels per deal (tester decision 1), merged on `integration/wave-f` (2026-11-30)
+
+Decision: a TAO Admin can change the names of a deal's table rows and columns without a developer. Parsing is
+unchanged. Partners see the same names (Lead's assumption, recorded in the v3 brief).
+Contract: `contracts/labels.json` (103 keys in 8 groups, per-layout names, max 60 characters),
+`GET`/`PUT /master/deals/{deal_slug}/labels`, `PublishedDeal.labels`, migration `017_deal_labels.sql`.
+The name shown: the deal's own label, else the layout name, else the default.
+
+- API: `api/app/labels.py`. Layout comes from the deal's newest period with an extraction (rejected and failed
+  uploads skipped); a deal with none gets defaults. PUT is all-or-nothing, tao_admin only, one `master_change`
+  audit entry with before/after; a no-op writes none. `labels` is added to the published deal on read, behind
+  `partner_filter`. The catalogue is cached per process: an edit to `labels.json` needs an API restart.
+- UI-Admin: "Labels" button on each deal row of the program record page opens a dialog: 8 collapsible groups, a
+  search, the standard name and its origin per row, Reset, a reason of 10 characters or more, one PUT with the
+  changed keys. Read only for tao_analyst.
+- UI-Review: `labelsFor(ex, effective)`; the Review page and the Correct a value dialog fetch the deal's labels.
+  Headers, rows, aria-labels, the "Not shown" line, pointer text built at render time and the Correct search use
+  them. Built-in names show while the request loads or if it fails. A test holds `LABELS` and `LAYOUT_LABELS`
+  equal to the catalogue.
+- UI-Partner: `web/src/portfolio/labels.ts` maps deal-page elements to catalogue keys. The page keeps its own
+  wording unless the label differs from the catalogue default. KPI tiles, card titles and the obligors table are
+  not mapped. The Balances card's Charge-off row uses `rollforward.charge_off`.
+
+Checks on the merge: web 951 passed, 17 skipped, tsc clean; API 553 passed, 9 skipped; contracts pass.
+Seen on the real stack: migration 017 applied on PostgreSQL; layout names for TLFC LP; a label set on Dynamic
+Capital through the dialog showed on the partner deal page, the review page and the investor's published deal,
+with an audit entry; investor gets 403 on the master route; the label was reset through the dialog.
+Not done: e2e; the dialog as tao_analyst in a browser; long labels in dense headers. Not in scope: an extraction
+template per deal.
