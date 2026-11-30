@@ -3,7 +3,7 @@
 import { api, apiBlob, API_BASE, roleHeaders } from '@/shell/api'
 import { loadRole, type Role } from '@/shell/roles'
 import type {
-  AppUser, AuditEntry, Comment, Correction, CorrectionDetail, CorrectionRequest, CorrectionStatus, Deal, Extraction, Finding, Me, OverrideChoice, Program,
+  AppUser, AuditEntry, Comment, Correction, CorrectionDetail, CorrectionRequest, CorrectionStatus, Deal, DealLabels, Extraction, Finding, Me, OverrideChoice, Program,
   HoldRequest, NotifyChoices, Recipients, Setting, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult,
 } from './types'
 
@@ -36,6 +36,8 @@ export const reviewApi = {
   reextract: (id: string, pages: number[]) => api<Upload>(`/uploads/${id}/reextract`, json({ pages })),
   deals: () => api<Deal[]>('/master/deals'),
   programs: () => api<Program[]>('/master/programs'),
+  /** Wave F: the names of the deal's rows and columns (Extracted values). */
+  dealLabels: (dealSlug: string) => api<DealLabels>(`/master/deals/${encodeURIComponent(dealSlug)}/labels`),
   audit: (uploadId: string) => api<AuditEntry[]>(`/audit?upload_id=${encodeURIComponent(uploadId)}`),
   // Wave B: value edits while in review, and corrections after publish (contracts/openapi.yaml).
   edits: (id: string) => api<ValueEdit[]>(`/uploads/${id}/edits`),

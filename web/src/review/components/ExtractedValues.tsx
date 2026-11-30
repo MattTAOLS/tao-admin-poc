@@ -4,7 +4,8 @@ import type { Extraction } from '../lib/types'
 import { getPointer, linkStatus, provenance, rowBox } from '../lib/provenance'
 import { pointerLabel } from '../lib/corrections'
 import { byFormat, count, covenantValue, money, pct, ratio, text, yesNo } from '../lib/format'
-import { labelsFor } from '../lib/labels'
+import { dealName, labelsFor } from '../lib/labels'
+import { useDealLabels } from '../lib/dealLabels'
 import { shownValue } from '../lib/edits'
 import type { ViewerTarget } from './PageImage'
 import { EditableValue, useEdits } from './EditValue'
@@ -19,12 +20,13 @@ const NO_NOTE = 'no reason recorded'
  * Nothing is rendered for a verified link or for an extraction from before wave F. */
 export function LinkStatusMark({ ex, pointer }: { ex: Extraction; pointer: string }) {
   const tipId = useId()
+  const names = useDealLabels()
   const st = linkStatus(ex, pointer)
   if (!st) return null
   const failed = st.state === 'failed'
   const own = st.items.length === 1 && st.items[0].pointer === pointer
   const MAX = 4
-  const lines = st.items.slice(0, MAX).map(i => (own ? '' : `${pointerLabel(ex.deal, i.pointer)}: `) + (i.note ?? NO_NOTE))
+  const lines = st.items.slice(0, MAX).map(i => (own ? '' : `${pointerLabel(ex.deal, i.pointer, names)}: `) + (i.note ?? NO_NOTE))
   const tip = (own ? '' : `${st.items.length} value${st.items.length === 1 ? '' : 's'}. `) + lines.join('; ')
     + (st.items.length > MAX ? `; and ${st.items.length - MAX} more` : '')
   return (
@@ -38,6 +40,7 @@ export function LinkStatusMark({ ex, pointer }: { ex: Extraction; pointer: strin
 /** Page link(s) for a value or a row; "computed" with a link to the primary input for a derived value; "template
  * value" for a template constant; "from published <period>" for months carried from an earlier publication. */
 export function SourceRef({ ex, pointer, label, onOpen }: { ex: Extraction; pointer: string; label: string; onOpen: Open }) {
+  const deal = useDealLabels()
   const p = provenance(ex, pointer)
   if (p.kind === 'carried') return <span className="rv-carried">{p.label}</span>
   if (p.kind === 'none') return <span className="rv-carried">no source</span>
@@ -45,7 +48,7 @@ export function SourceRef({ ex, pointer, label, onOpen }: { ex: Extraction; poin
   if (p.kind === 'template') return <span className="rv-src rv-src--note">{mark}<span className="rv-carried">template value</span></span>
   if (p.kind === 'derived') {
     const { page, box, raw } = p
-    const names = p.inputs.map(i => pointerLabel(ex.deal, i))
+    const names = p.inputs.map(i => pointerLabel(ex.deal, i, deal))
     const caption = names.length === 0 ? `${label} · computed`
       : `${label} · computed from ${names[0]}${names.length > 1 ? `; other inputs: ${names.slice(1).join(', ')}` : ''}`
     return (
@@ -242,7 +245,8 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
   const [pick, setPick] = useState<SectionId | 'all'>('all')
   const { mode, states } = useEdits()
   const edited = states.size
-  const L = labelsFor(ex)
+  // The deal's own names where the API returned them; the built-in names while it loads or if it failed.
+  const L = labelsFor(ex, useDealLabels())
   const pages = (getPointer(ex.deal, '/source_pages') ?? {}) as Record<string, number | null>
   const pg = (k: string) => (pages[k] ? `page ${pages[k]}` : undefined)
   const matched = (id: SectionId) => !only || [...only].some(p => SECTION_ROOTS[id].some(r => under(p, r)))
@@ -446,7 +450,11 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
 
 /** The covenant tests. Facility utilization is not a covenant column: it is under Balances, Facility. */
 function CovenantTable({ ex, onOpen, only }: { ex: Extraction; onOpen: Open; only?: Only }) {
-  const L = labelsFor(ex).covenants
+  const names = useDealLabels()
+  const L = labelsFor(ex, names).covenants
+  // The name of a value in its Edit / Correct control: the deal's name once loaded, else the words used before.
+  const valueName = dealName(names, 'covenants.current_value') ?? 'value'
+  const thresholdName = dealName(names, 'covenants.threshold') ?? 'threshold'
   const list = getPointer(ex.deal, '/covenants')
   if (!Array.isArray(list) || list.length === 0) return <p className="rv-muted">No covenants in this extraction.</p>
   type C = Record<string, unknown> & { __i: number }
@@ -459,8 +467,8 @@ function CovenantTable({ ex, onOpen, only }: { ex: Extraction; onOpen: Open; onl
     { key: 'legal_ref', header: L.legal_ref, render: c => text(c.legal_ref), emphasis: true },
     { key: 'description', header: L.description, render: c => <span className="rv-desc">{text(c.description)}</span> },
     { key: 'kind', header: L.kind, render: c => text(c.kind) },
-    { key: 'current_value', header: L.current_value, numeric: true, render: c => cell(c, 'current_value', 'value', v => covenantValue(v, c.threshold)) },
-    { key: 'threshold', header: L.threshold, numeric: true, render: c => cell(c, 'threshold', 'threshold', v => covenantValue(v, c.threshold)) },
+    { key: 'current_value', header: L.current_value, numeric: true, render: c => cell(c, 'current_value', valueName, v => covenantValue(v, c.threshold)) },
+    { key: 'threshold', header: L.threshold, numeric: true, render: c => cell(c, 'threshold', thresholdName, v => covenantValue(v, c.threshold)) },
     { key: 'status', header: L.status, render: c => (c.status ? <CovenantPill status={String(c.status)} size="sm" /> : '—') },
     { key: 'reported_triggered', header: L.reported_triggered, render: c => text(c.reported_triggered) },
     { key: '__src', header: 'Source', align: 'right', render: c => <SourceRef ex={ex} pointer={`/covenants/${c.__i}`} label={`Covenant ${text(c.legal_ref)}`} onOpen={onOpen} /> },

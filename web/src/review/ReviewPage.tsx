@@ -7,6 +7,7 @@ import { usePageHeader } from '@/shell/header'
 import { access, errorText, reviewApi } from './lib/api'
 import { useLoad } from './lib/useLoad'
 import { useMasterNames } from './lib/master'
+import { DealLabelsContext, useDealLabelNames, useDealLabels } from './lib/dealLabels'
 import { ruleTitle } from './lib/rules'
 import { findingBoxes, focusBox, getPointer } from './lib/provenance'
 import { formatDateTime, formatMessage, pct, reviewerContext, text } from './lib/format'
@@ -49,6 +50,9 @@ function Review({ uploadId }: { uploadId: string }) {
   const extraction = useLoad(() => reviewApi.extraction(uploadId), [uploadId])
   const audit = useLoad(() => reviewApi.audit(uploadId), [uploadId], admin)
   const { dealName, programName } = useMasterNames()
+  // Tester decision 1: the deal's own row and column names. Undefined while loading or after a failure, and the
+  // built-in names show; the page never waits for this request and shows no error for it.
+  const labelNames = useDealLabelNames(upload.data?.deal_slug)
   const replacesId = upload.data?.replaces_upload_id ?? null
   const replaced = useLoad(() => (replacesId ? reviewApi.upload(replacesId) : Promise.resolve(undefined)), [replacesId])
   // Wave B. A missing route (the API before wave B) reads as "no edits" rather than breaking the page.
@@ -208,7 +212,7 @@ function Review({ uploadId }: { uploadId: string }) {
       const rule = f?.rule_id ?? a.rule_id
       return rule ? `${rule} ${ruleTitle(rule)}` : 'a finding'
     }
-    return a.pointer ? pointerLabel(ex?.deal, a.pointer) : 'a value'
+    return a.pointer ? pointerLabel(ex?.deal, a.pointer, labelNames) : 'a value'
   }
   const mentionUsers = (userList.data && userList.data.length > 0 ? userList.data : peopleFromThreads(threads.data)).filter(x => x.id !== me?.id)
   const openCrop = (f: Finding) => () => setViewer({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })
@@ -252,6 +256,7 @@ function Review({ uploadId }: { uploadId: string }) {
   const suggestedPages = [...new Set(list.filter(f => f.status === 'open' && f.source_page != null).map(f => f.source_page!))].sort((a, b) => a - b)
 
   return (
+    <DealLabelsContext.Provider value={labelNames}>
     <EditProvider value={editCtx}>
     <CommentsProvider value={commentsCtx}>
     <div className="rv-page">
@@ -354,6 +359,7 @@ function Review({ uploadId }: { uploadId: string }) {
     </div>
     </CommentsProvider>
     </EditProvider>
+    </DealLabelsContext.Provider>
   )
 }
 
@@ -394,6 +400,7 @@ function withoutFailures(ctx: Finding['context']) {
 /** The failing source links of an R23 finding: which value, the page the link names, the stored value, what the
  * page read back, and the extraction's note. `total` is meta.source_links.failed (the rule lists the first few). */
 export function LinkFailures({ ex, failures, total, onOpen }: { ex?: Extraction; failures: LinkFailure[]; total?: number; onOpen: (t: ViewerTarget) => void }) {
+  const names = useDealLabels()
   const stored = (x: LinkFailure) => (typeof x.stored_value === 'number' ? fmtFor(ex?.deal, x.pointer)(x.stored_value) : text(x.stored_value))
   return (
     <div className="rv-failures rv-scroll" data-testid="link-failures">
@@ -401,7 +408,7 @@ export function LinkFailures({ ex, failures, total, onOpen }: { ex?: Extraction;
         <thead><tr><th scope="col">Value</th><th scope="col">Page</th><th scope="col" className="ds-num">Stored value</th><th scope="col" className="ds-num">Read back</th><th scope="col">Note</th></tr></thead>
         <tbody>
           {failures.map(x => {
-            const label = pointerLabel(ex?.deal, x.pointer)
+            const label = pointerLabel(ex?.deal, x.pointer, names)
             const src = ex?.sources?.[x.pointer]
             const box = src && src.page === x.page && Array.isArray(src.bbox) && src.bbox.length === 4 ? src.bbox : null
             return (
