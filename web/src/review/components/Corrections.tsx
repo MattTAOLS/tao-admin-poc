@@ -7,6 +7,7 @@ import {
 } from '@/design/components'
 import { access, errorText, reviewApi } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
+import { DealLabelsContext, useDealLabelNames, useDealLabels } from '../lib/dealLabels'
 import { ruleTitle } from '../lib/rules'
 import { formatDateTime, formatMessage, reviewerContext } from '../lib/format'
 import { findingBoxes, focusBox, getPointer } from '../lib/provenance'
@@ -63,6 +64,11 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   const fL = useLoad(() => reviewApi.findings(upload.id).catch(() => [] as Finding[]), [upload.id, open], own)
   const eL = useLoad(() => reviewApi.edits(upload.id).catch(() => [] as ValueEdit[]), [upload.id, open], own)
   const cL = useLoad(() => reviewApi.uploadCorrections(upload.id).catch(() => [] as Correction[]), [upload.id, open], own)
+  // The deal's row and column names: the review page's (context) when it passed its data, else fetched with the
+  // rest each time the dialog opens. Undefined while loading or after a failure; the built-in names show then.
+  const pageNames = useDealLabels()
+  const ownNames = useDealLabelNames(upload.deal_slug, own, open)
+  const labelNames = data ? pageNames : ownNames
   const ex = data ? data.ex : exL.data
   const findings = (data ? data.findings : fL.data) ?? []
   const editsRaw = data ? data.edits : eL.data
@@ -85,7 +91,7 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
     setRows(initialPointer ? [{ pointer: initialPointer, input: '' }] : []); setQ(''); setReason(''); setTouched(false); setNote(''); setErr(undefined); setResult(null)
   }, [open, initialPointer])
 
-  const candidates = useMemo(() => numericCandidates(ex), [ex])
+  const candidates = useMemo(() => numericCandidates(ex, labelNames), [ex, labelNames])
   const [viewer, setViewer] = useState<ViewerTarget | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const tableRef = useRef<HTMLDivElement>(null)
@@ -174,7 +180,7 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
                 <tbody>
                   {parsed.map(p => {
                     const fmt = fmtFor(ex.deal, p.pointer)
-                    const label = labelFor(ex, p.pointer)
+                    const label = labelFor(ex, p.pointer, labelNames)
                     const page = ex.sources?.[p.pointer]?.page
                     return (
                       <tr key={p.pointer} data-pointer={p.pointer}>
@@ -191,8 +197,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
               </table>
             </div>
           )}
-          <Field label={parsed.length ? 'Add another value' : 'Value'} required={parsed.length === 0} hint={onPage ? 'Any number the extraction read. Search by name, or by page (p. 13). The search also filters the report below, where Correct… on a number picks it.'
-            : 'Any number the extraction read. Search by name, or by page (p. 13).'}>
+          <Field label={parsed.length ? 'Add another value' : 'Value'} required={parsed.length === 0} hint={onPage ? 'Any number the extraction read. Search by name (the deal’s name or the standard one), or by page (p. 13). The search also filters the report below, where Correct… on a number picks it.'
+            : 'Any number the extraction read. Search by name (the deal’s name or the standard one), or by page (p. 13).'}>
             <Input type="search" value={q} onChange={e => setQ(e.target.value)} autoComplete="off" />
           </Field>
           {hits.length > 0 && (
@@ -206,7 +212,9 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
           {onPage && <>
             <p className="rv-hint" role="status" data-testid="picked-count">{parsed.length === 0 ? 'No value picked yet.' : `${plural(parsed.length, 'value')} picked. Give each a new value in the table above.`}</p>
             <div className="rv-pickpanel" data-testid="pick-panel">
-              <EditProvider value={editCtx}><ExtractedValues ex={ex} onOpen={setViewer} only={only} /></EditProvider>
+              <DealLabelsContext.Provider value={labelNames}>
+                <EditProvider value={editCtx}><ExtractedValues ex={ex} onOpen={setViewer} only={only} /></EditProvider>
+              </DealLabelsContext.Provider>
             </div>
           </>}
         </>}
@@ -223,7 +231,7 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
               reason: reason.trim(),
               // What changed, from the rows as filled in: "<value name>: <published> to <new>", in the value's own format.
               change_list: ex ? parsed.filter(p => p.differs && p.next !== null)
-                .map(p => `${labelFor(ex, p.pointer)}: ${fmtFor(ex.deal, p.pointer)(p.cur)} to ${fmtFor(ex.deal, p.pointer)(p.next)}`).join('; ') : undefined }} />
+                .map(p => `${labelFor(ex, p.pointer, labelNames)}: ${fmtFor(ex.deal, p.pointer)(p.cur)} to ${fmtFor(ex.deal, p.pointer)(p.next)}`).join('; ') : undefined }} />
         </div>
         <div className="rv-whensave">
           <h3 className="rv-section__title">What happens when you correct</h3>
@@ -244,8 +252,9 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
 
 /** The edits of a correction or a publish: value, old → new, who, reason. */
 export function EditsTable({ ex, edits, caption }: { ex?: Extraction; edits: ValueEdit[]; caption: string }) {
+  const names = useDealLabels()
   const columns: Column<ValueEdit>[] = [
-    { key: 'value', header: 'Value', render: e => <>{labelFor(ex, e.pointer)}{e.source_page != null && <span className="rv-sub">page {e.source_page}</span>}</> },
+    { key: 'value', header: 'Value', render: e => <>{labelFor(ex, e.pointer, names)}{e.source_page != null && <span className="rv-sub">page {e.source_page}</span>}</> },
     { key: 'old', header: 'Old', numeric: true, render: e => fmtFor(ex?.deal, e.pointer)(e.old_value) },
     { key: 'new', header: 'New', numeric: true, render: e => <b>{fmtFor(ex?.deal, e.pointer)(e.new_value)}</b> },
     { key: 'who', header: 'Who', render: e => <>{e.actor_label || e.actor_role}<span className="rv-sub">{formatDateTime(e.at)}</span></> },

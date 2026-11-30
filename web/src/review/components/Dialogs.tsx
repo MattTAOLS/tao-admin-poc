@@ -8,6 +8,7 @@ import type { ApiError, Extraction, Finding, HoldRequest, NotifyChoices, NotReas
 import { useLoad } from '../lib/useLoad'
 import { EditsTable } from './Corrections'
 import { CLOSING_RULES, hasTargets, isValueChoice, listLabels, plannedCorrections, pointerLabel, writesFor } from '../lib/corrections'
+import { useDealLabels } from '../lib/dealLabels'
 import { isReissueFinding, type ReissueInfo } from '../lib/reissue'
 import { formatDateTime, formatMessage } from '../lib/format'
 
@@ -32,7 +33,7 @@ function useReason(open: boolean) {
 
 /** What a value choice does on publish, in one sentence: "Writes $15,020,071.52 to 5 fields: …". */
 export function WriteEffect({ ex, finding, choice, done }: { ex?: Extraction; finding: Finding; choice: OverrideChoice; done?: boolean }) {
-  const writes = writesFor(ex, finding, choice)
+  const writes = writesFor(ex, finding, choice, useDealLabels())
   if (writes.length === 0) return null
   const value = formatByUnit(writes[0].value as number, finding.unit)
   const changed = writes.filter(w => w.changed)
@@ -217,6 +218,7 @@ export function PublishDialog({ upload, open, title, partner, findings, ex, edit
   /** "Save for later" in the footer (needs_review only): the note and the choices were stored as the draft. */
   onSaved?: (u: Upload) => void
 }) {
+  const labelNames = useDealLabels()
   const [busy, setBusy] = useState<'publish' | 'save' | null>(null)
   const [err, setErr] = useState<ApiError>()
   const [note, setNote] = useState('')
@@ -243,7 +245,7 @@ export function PublishDialog({ upload, open, title, partner, findings, ex, edit
   const resolved = findings.filter(f => f.status !== 'open').length
   const openReview = findings.filter(f => f.status === 'open' && f.severity === 'review').length
   const openNotes = findings.filter(f => f.status === 'open' && f.severity === 'note').length
-  const writes = plannedCorrections(ex, findings)
+  const writes = plannedCorrections(ex, findings, labelNames)
   const changes = writes.filter(w => w.changed)
   const unchanged = [...new Set(writes.map(w => w.finding.id))].filter(id => !changes.some(c => c.finding.id === id))
   const byId = (id: string) => findings.find(f => f.id === id)
@@ -447,6 +449,7 @@ export function RecipientsList({ load, threadCount = 0, choices, onToggle, onRes
 /** A refused approve, with the detail the API sends for the two correction errors and links to the cards involved. */
 function PublishError({ err, findings, ex, goTo }: { err: ApiError; findings: Finding[]; ex?: Extraction; goTo: (id: string) => ReactNode }) {
   const unitOf = (id: string) => findings.find(f => f.id === id)?.unit
+  const names = useDealLabels()
   if (err.code === 'conflicting_corrections' && err.conflicts?.length) {
     return (
       <div className="rv-dialog-error" role="alert">
@@ -454,7 +457,7 @@ function PublishError({ err, findings, ex, goTo }: { err: ApiError; findings: Fi
         <ul className="rv-summary">
           {err.conflicts.map(c => (
             <li key={c.pointer}>
-              <b>{pointerLabel(ex?.deal, c.pointer)}</b>:{' '}
+              <b>{pointerLabel(ex?.deal, c.pointer, names)}</b>:{' '}
               {c.values.map((v, i) => <span key={i}>{i > 0 && ' vs '}{formatByUnit(v as number, unitOf(c.finding_ids[i]))} ({c.rule_ids[i]})</span>)}
               <span className="rv-pills rv-goto">{c.finding_ids.map(goTo)}</span>
             </li>

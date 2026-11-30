@@ -5,6 +5,8 @@ import { formatDateTime } from '../lib/format'
 import { CHOICES } from './Dialogs'
 import { fmtFor } from '../lib/edits'
 import { pointerLabel } from '../lib/corrections'
+import { useDealLabels } from '../lib/dealLabels'
+import type { EffectiveLabels } from '../lib/labels'
 
 const ACTION: Record<string, string> = {
   upload: 'Uploaded', extract: 'Extracted', reextract: 'Re-extract requested', override: 'Override', restate: 'Restatement accepted',
@@ -38,12 +40,13 @@ export function Activity({ entries, findings, loading, deal }: { entries: AuditE
 
 type EditDetail = { pointer?: unknown; old_value?: unknown; new_value?: unknown; value?: unknown; source_page?: unknown }
 
-/** "Total Equity (p. 13): 6,755,120 → 6,755,210" for a value edit, revert or correction entry. */
-function editLine(deal: Record<string, unknown> | undefined, x: EditDetail, key: string): ReactNode {
+/** "Total Equity (p. 13): 6,755,120 → 6,755,210" for a value edit, revert or correction entry. The entry stores the
+ * pointer, not a name, so the name is the deal's label as it is now. */
+function editLine(deal: Record<string, unknown> | undefined, x: EditDetail, key: string, names?: EffectiveLabels): ReactNode {
   if (typeof x.pointer !== 'string') return null
   const fmt = fmtFor(deal, x.pointer)
   const to = x.new_value ?? x.value
-  return <span key={key}>{pointerLabel(deal, x.pointer)}{typeof x.source_page === 'number' && ` (p. ${x.source_page})`}
+  return <span key={key}>{pointerLabel(deal, x.pointer, names)}{typeof x.source_page === 'number' && ` (p. ${x.source_page})`}
     {(x.old_value !== undefined || to !== undefined) && <>: <b>{fmt(x.old_value)}</b> → <b>{fmt(to)}</b></>}</span>
 }
 
@@ -54,14 +57,15 @@ const size = (v: unknown) => (Array.isArray(v) ? v.length : typeof v === 'number
 const names = (v: unknown): string[] => (Array.isArray(v) ? v.map(x => (typeof x === 'string' ? x : x && typeof x === 'object' ? String((x as { name?: unknown }).name ?? '') : '')).filter(Boolean) : [])
 
 function Detail({ e, unit, deal }: { e: AuditEntry; unit: Finding['unit']; deal?: Record<string, unknown> }) {
+  const labelNames = useDealLabels()
   const d = e.detail ?? {}
   const parts: ReactNode[] = []
-  if (typeof d.pointer === 'string') parts.push(editLine(deal, d as EditDetail, 'e'))
-  if (Array.isArray(d.edits)) (d.edits as EditDetail[]).forEach((x, i) => parts.push(editLine(deal, x, 'e' + i)))
+  if (typeof d.pointer === 'string') parts.push(editLine(deal, d as EditDetail, 'e', labelNames))
+  if (Array.isArray(d.edits)) (d.edits as EditDetail[]).forEach((x, i) => parts.push(editLine(deal, x, 'e' + i, labelNames)))
   // Wave C comment entries: the anchor, the text (or before → after for an edit) and the mention count.
   if (d.anchor && typeof d.anchor === 'object') {
     const a = d.anchor as { pointer?: string; rule_id?: string | null; finding_id?: string }
-    parts.push(<span key="an">{a.rule_id ? <b>{a.rule_id}</b> : a.pointer ? pointerLabel(deal, a.pointer) : 'finding'} thread</span>)
+    parts.push(<span key="an">{a.rule_id ? <b>{a.rule_id}</b> : a.pointer ? pointerLabel(deal, a.pointer, labelNames) : 'finding'} thread</span>)
   }
   if (typeof d.body === 'string') parts.push(<span key="bd">“{clip(d.body)}”</span>)
   if (typeof d.before === 'string' && typeof d.after === 'string' && e.action === 'comment_edit') parts.push(<span key="ba">“{clip(d.before)}” → “{clip(d.after)}”</span>)
