@@ -338,7 +338,7 @@
               },
               "interest": {
                 "type": "number",
-                "description": "Unchanged in wave F: the income figure each template has always stored (on MOVE Trust layouts interest collections plus prepayment penalties, plus other interest where the yield formula counts it). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
+                "description": "Unchanged in wave F: the income figure each template has always stored (F-PIL 2.0 and the MOVE Trust servicer report: interest collections only; other MOVE Trust layouts: interest collections plus prepayment penalties, plus other interest only where the printed yield formula counts it; sources[.../interest].derived_from names the parts counted). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
               },
               "recoveries": {
                 "type": "number"
@@ -660,7 +660,7 @@
             },
             "interest": {
               "type": "number",
-              "description": "Unchanged in wave F: the income figure each template has always stored (on MOVE Trust layouts interest collections plus prepayment penalties, plus other interest where the yield formula counts it). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
+              "description": "Unchanged in wave F: the income figure each template has always stored (F-PIL 2.0 and the MOVE Trust servicer report: interest collections only; other MOVE Trust layouts: interest collections plus prepayment penalties, plus other interest only where the printed yield formula counts it; sources[.../interest].derived_from names the parts counted). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
             },
             "recoveries": {
               "type": "number"

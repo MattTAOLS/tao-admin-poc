@@ -161,15 +161,15 @@ describe('Balances, Tranche balance: Interest and its parts (tester decision 2)'
   const kvRows = () => [...document.querySelectorAll('.rv-kv__row')].map(r => r.children[0].textContent)
   const part = (name: string) => screen.getAllByTestId('kv-part').find(r => r.children[0].textContent === name)!
 
-  it('lists the parts under Interest, marked "of which", with their own values and source links', async () => {
+  it('lists the parts under Interest, marked "as printed:", with their own values and source links', async () => {
     const { onEdit, onOpen } = show(splitExtraction([CURRENT], THREE_PARTS), 'edit')
     const names = kvRows()
     const at = names.indexOf('Interest')
-    expect(names.slice(at, at + 5)).toEqual(['Interest', 'of which Interest collections', 'of which Prepayment penalties', 'of which Other interest', 'Closing'])
-    expect(part('of which Interest collections').textContent).toContain(formatCurrency(85000))
-    expect(part('of which Prepayment penalties').textContent).toContain(formatCurrency(1000))
-    expect(part('of which Other interest').textContent).toContain(formatCurrency(704.51))
-    expect(part('of which Interest collections').classList.contains('rv-kv__row--part')).toBe(true)
+    expect(names.slice(at, at + 5)).toEqual(['Interest', 'as printed: Interest collections', 'as printed: Prepayment penalties', 'as printed: Other interest', 'Closing'])
+    expect(part('as printed: Interest collections').textContent).toContain(formatCurrency(85000))
+    expect(part('as printed: Prepayment penalties').textContent).toContain(formatCurrency(1000))
+    expect(part('as printed: Other interest').textContent).toContain(formatCurrency(704.51))
+    expect(part('as printed: Interest collections').classList.contains('rv-kv__row--part')).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Edit Tranche balance, Prepayment penalties' }))
     expect(onEdit).toHaveBeenLastCalledWith({ pointer: '/tranche_balance/prepayment_penalties', label: 'Tranche balance, Prepayment penalties' })
     await userEvent.click(screen.getByRole('button', { name: 'p. 2: Tranche balance, Interest collections, open source page' }))
@@ -178,7 +178,7 @@ describe('Balances, Tranche balance: Interest and its parts (tester decision 2)'
 
   it('lists only the parts the extraction holds', () => {
     show(splitExtraction([CURRENT], { ...SPLITS[CURRENT], other_interest: null }))
-    expect(screen.getAllByTestId('kv-part').map(r => r.children[0].textContent)).toEqual(['of which Interest collections', 'of which Prepayment penalties'])
+    expect(screen.getAllByTestId('kv-part').map(r => r.children[0].textContent)).toEqual(['as printed: Interest collections', 'as printed: Prepayment penalties'])
   })
 
   it('an extraction from before the change shows Interest alone', () => {

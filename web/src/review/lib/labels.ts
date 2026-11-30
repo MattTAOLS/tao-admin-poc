@@ -17,8 +17,9 @@ export const LABELS = {
     losses: 'Defaults / losses',
     recoveries: 'Recoveries',
     interest: 'Interest',
-    // The parts of Interest where the report prints them (tester decision 2). `of_which` is the prefix that marks a part.
-    of_which: 'of which',
+    // The income columns the report prints (tester decision 2). Not always parts of Interest: F-PIL and the servicer report leave
+    // penalties out of it, and some layouts leave other interest out. So the prefix says only that the line is printed.
+    of_which: 'as printed:',
     interest_collections: 'Interest collections',
     prepayment_penalties: 'Prepayment penalties',
     other_interest: 'Other interest',
