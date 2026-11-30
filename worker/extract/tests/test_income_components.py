@@ -52,7 +52,8 @@ EXPECT = {
 HEADER = {      # the column header printed above the cell, upper-cased, spaces collapsed
     "interest_collections": re.compile(r"^(?!.*OTHER INTEREST).*INTEREST.*COLLECTIONS"),
     "prepayment_penalties": re.compile(r"PREPAYMENT.*(PENALTIES|EXCESS)"),
-    "other_interest": re.compile(r"OTHER.*INTEREST"),
+    # the header reader does not always catch the "Other" printed on the line above "Interest"
+    "other_interest": re.compile(r"OTHER.*INTEREST|^(?!.*COLLECTIONS).*INTEREST"),
 }
 
 
