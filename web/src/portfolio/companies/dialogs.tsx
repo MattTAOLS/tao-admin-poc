@@ -18,8 +18,10 @@ const uniqueTerms = (xs: string[]) => {
 
 export type DealOption = { deal_slug: string; deal_name: string; program_name: string }
 
-export function EditRecordDialog({ company, users, deals, onClose, onSaved }: {
-  company: Company; users: TaoUser[] | null; deals: DealOption[]; onClose: () => void; onSaved: (c: Company) => void
+/** `news` false (Me.features.news off): no news search fields, and the save never sends `news_search`, so the stored
+ * search words and exclusions stay as they are. */
+export function EditRecordDialog({ company, users, deals, news = true, onClose, onSaved }: {
+  company: Company; users: TaoUser[] | null; deals: DealOption[]; news?: boolean; onClose: () => void; onSaved: (c: Company) => void
 }) {
   const [industry, setIndustry] = useState(company.industry ?? '')
   const [naics, setNaics] = useState(company.naics ?? '')
@@ -31,7 +33,7 @@ export function EditRecordDialog({ company, users, deals, onClose, onSaved }: {
   const current = company.deals.map(d => d.deal_slug)
   const [links, setLinks] = useState<string[]>(current)
   // News search (decision E7): only when the API sends the settings (TAO callers on a wave E API).
-  const ns = company.news_search
+  const ns = news ? company.news_search : undefined
   const [context, setContext] = useState(ns ? ns.context_terms.join(', ') : '')
   const [exclusions, setExclusions] = useState(ns ? ns.exclusions.join('\n') : '')
   const [langs, setLangs] = useState<NewsLanguage[]>(ns ? ns.languages : LANGS)
@@ -93,7 +95,7 @@ export function EditRecordDialog({ company, users, deals, onClose, onSaved }: {
             <Select value={owner} onChange={e => setOwner(e.target.value)} options={ownerOptions} />
           </Field>
         </div>
-        <Field label="Aliases" hint="Other names the news search uses, separated by commas.">
+        <Field label="Aliases" hint={news ? 'Other names the news search uses, separated by commas.' : 'Other names for this company, separated by commas.'}>
           <Input value={aliases} onChange={e => setAliases(e.target.value)} />
         </Field>
         <fieldset className="tm-sec co-fieldset">
