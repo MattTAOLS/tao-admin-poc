@@ -129,22 +129,23 @@ def test_gdelt_queries_names_or_ed_and_adverse_per_language():
 
 def test_gdelt_parses_articles(capture):
     capture(GDELT_JSON)
-    items = gdelt.Gdelt(limiter=NoWait()).fetch('"x"', NOW)
+    items = gdelt.Gdelt(sleep=lambda s: None).fetch('"x"', NOW)
     assert items == [{"title": "Test item: Essex Lease Financial news", "url": "https://example.com/a",
                       "publisher": "example.com", "published_at": None,
                       "source_date": dt.datetime(2026, 11, 5, 12, 15, tzinfo=UTC), "description": "", "text": "",
                       "language": "en"}]
 
 
-def test_gdelt_plain_text_notice_is_a_source_error(capture):
+def test_gdelt_plain_text_notice_is_a_rate_limit(capture):
     capture(b"Please limit requests to one every 5 seconds.")
-    with pytest.raises(net.SourceError, match="limit requests"):
-        gdelt.Gdelt(limiter=NoWait()).fetch('"x"', NOW)
+    with pytest.raises(net.SourceError, match="limit requests") as e:
+        gdelt.parse(b"Please limit requests to one every 5 seconds.")
+    assert e.value.rate_limited
 
 
 def test_gdelt_empty_body_is_no_items(capture):
     capture(b"{}")
-    assert gdelt.Gdelt(limiter=NoWait()).fetch('"x"', NOW) == []
+    assert gdelt.Gdelt(sleep=lambda s: None).fetch('"x"', NOW) == []
 
 
 def test_rate_limiter_keeps_the_gap():
@@ -164,7 +165,7 @@ def test_rate_limiter_keeps_the_gap():
 
 
 def test_default_limiters_are_polite():
-    assert gdelt._LIMIT.min_interval >= 5
+    assert gdelt.MIN_GAP >= 5 and gdelt.Gdelt(env={"NEWS_GDELT_MIN_GAP": "1"}).min_gap >= 5
     assert google_news._LIMIT.min_interval >= 1
 
 
