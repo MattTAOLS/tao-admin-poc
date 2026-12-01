@@ -135,7 +135,7 @@ export function DealView({ d }: { d: Deal }) {
           </Card>
         </div>
 
-        <Card title="Balance history" subtitle="Published periods in this report" padding="flush">
+        <Card title="Balance history" subtitle={`${t.balance} by period · published periods in this report`} padding="flush">
           <PeriodTable rows={d.period_history} balanceLabel={t.balance} labels={lb} />
         </Card>
 
@@ -188,27 +188,28 @@ export const EARLIER_NOTE = 'Months published before the split show one Interest
 /** Balance history: the roll-forward columns, then the income group. The group is display only; nothing is summed. */
 export function PeriodTable({ rows, balanceLabel, labels }: { rows: PeriodRow[]; balanceLabel: string; labels?: Labels }) {
   const n = (field: string, own: string) => nameFor(labels, `period_history.${field}`, own)
-  const idx = rows.map((r, i) => ({ r, i })).reverse()
-  type R = typeof idx[number]
-  type Col = { key: string; header: string; emphasis?: boolean; render: (x: R) => ReactNode }
-  const m = (k: keyof PeriodRow, kind: 'money' | 'count' = 'money') => (x: R) => <Num v={x.r[k] as number} kind={kind} field={`period_history.${x.i}.${k}`} />
+  type R = { r: PeriodRow; i: number }
+  const idx: R[] = rows.map((r, i) => ({ r, i })).reverse()
+  const m =(k: keyof PeriodRow, kind: 'money' | 'count' = 'money') => (x: R) => <Num v={x.r[k] as number} kind={kind} field={`period_history.${x.i}.${k}`} />
   const blank = <span className="pf-muted">—</span>
   // A part is shown for rows that carry the split; a row without it has its one figure under "Interest (earlier reports)".
   const part = (k: IncomeKey) => (x: R) => hasSplit(x.r) ? <Num v={x.r[k]} kind="money" field={`period_history.${x.i}.${k}`} /> : blank
-  const hasCO = rows.some(r => r.charge_off !== null && r.charge_off !== undefined)
-  const balance: Col[] = [
+  // An optional column shows only when a row holds a non-zero value (the review screen's rule).
+  const hasCO = rows.some(r => nonZero(r.charge_off))
+  const balance: Column<R>[] = [
     { key: 'period', header: n('period', 'Period'), emphasis: true, render: x => formatPeriod(x.r.period) },
-    { key: 'opening', header: n('opening_balance', 'Opening'), render: m('opening_balance') },
-    { key: 'principal', header: n('principal', 'Principal'), render: m('principal') },
-    { key: 'prepay', header: n('principal_prepayments', 'Prepayments'), render: m('principal_prepayments') },
-    { key: 'losses', header: n('losses', 'Losses'), render: m('losses') },
-    ...(hasCO ? [{ key: 'co', header: n('charge_off', 'Charge-off'), render: m('charge_off') }] : []),
-    { key: 'closing', header: n('closing_balance', `Closing ${balanceLabel.toLowerCase()}`), render: m('closing_balance') },
-    { key: 'contracts', header: n('closing_contracts', 'Contracts'), render: m('closing_contracts', 'count') },
+    { key: 'opening', header: n('opening_balance', 'Opening'), numeric: true, render: m('opening_balance') },
+    { key: 'principal', header: n('principal', 'Principal'), numeric: true, render: m('principal') },
+    { key: 'prepay', header: n('principal_prepayments', 'Prepayments'), numeric: true, render: m('principal_prepayments') },
+    { key: 'losses', header: n('losses', 'Losses'), numeric: true, render: m('losses') },
+    ...(hasCO ? [{ key: 'co', header: n('charge_off', 'Charge-off'), numeric: true, render: m('charge_off') }] : []),
+    // "Closing": the card subtitle and the table caption say which balance.
+    { key: 'closing', header: n('closing_balance', 'Closing'), numeric: true, render: m('closing_balance') },
+    { key: 'contracts', header: n('closing_contracts', 'Contracts'), numeric: true, render: m('closing_contracts', 'count') },
   ]
   const anySplit = rows.some(hasSplit)
   const earlier = anySplit && rows.some(r => !hasSplit(r))
-  const income: Col[] = !anySplit
+  const incomeCols: Omit<Column<R>, 'group' | 'numeric'>[] = !anySplit
     ? [{ key: 'interest', header: n('interest', 'Interest'), render: m('interest') }]
     : [
       { key: 'ic', header: n('interest_collections', 'Interest collections'), render: part('interest_collections') },
@@ -216,31 +217,13 @@ export function PeriodTable({ rows, balanceLabel, labels }: { rows: PeriodRow[];
       ...(rows.some(r => nonZero(r.other_interest)) ? [{ key: 'oi', header: n('other_interest', 'Other interest'), render: part('other_interest') }] : []),
       ...(earlier ? [{ key: 'interest', header: `${n('interest', 'Interest')} (earlier reports)`, render: (x: R) => hasSplit(x.r) ? blank : m('interest')(x) }] : []),
     ]
-  const cls = (c: Col, first: boolean, head = false) => [c.key === 'period' ? '' : 'ds-num', c.emphasis && !head ? 'ds-key' : '', first ? 'pf-income-first' : ''].filter(Boolean).join(' ') || undefined
+  const cols: Column<R>[] = [...balance, ...incomeCols.map(c => ({ ...c, numeric: true, group: INCOME_GROUP }))]
+  // The region is always there (the e2e suite finds the table by its name). The table's caption reads differently, so
+  // the scroll region DataTable adds when the table is wider than the card is not a second "Balance history".
   return (
     <>
-      <div className="ds-table-wrap ds-table-wrap--x pf-ptable" role="region" aria-label="Balance history" tabIndex={0}>
-        <table className="ds-table ds-table--compact">
-          <caption className="ds-visually-hidden">Balance history</caption>
-          <thead>
-            <tr className="pf-grouphead">
-              <td colSpan={balance.length} />
-              <th scope="colgroup" colSpan={income.length} className="pf-income-first" id="pf-income-group">{INCOME_GROUP}</th>
-            </tr>
-            <tr>
-              {balance.map(c => <th key={c.key} scope="col" className={cls(c, false, true)}>{c.header}</th>)}
-              {income.map((c, n) => <th key={c.key} scope="col" className={cls(c, n === 0, true)} headers="pf-income-group">{c.header}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {idx.map(x => (
-              <tr key={x.r.period} className="ds-row">
-                {balance.map(c => <td key={c.key} className={cls(c, false)}>{c.render(x)}</td>)}
-                {income.map((c, n) => <td key={c.key} className={cls(c, n === 0)}>{c.render(x)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="pf-ptable" role="region" aria-label="Balance history">
+        <DataTable columns={cols} rows={idx} rowKey={x => x.r.period} caption={`${balanceLabel} roll-forward and income by period`} captionHidden density="compact" />
       </div>
       {earlier && <p className="pf-tablenote" role="note">{EARLIER_NOTE}</p>}
     </>

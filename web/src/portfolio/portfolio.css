@@ -140,6 +140,11 @@
 .pf-dl dt.pf-part { padding-left: 16px; }
 .pf-dl dt.pf-part::before { content: "as printed: "; }
 .pf-dl dd.pf-part { color: var(--muted); }
-.pf-ptable .pf-grouphead th { position: static; border-bottom: 0; padding-bottom: 0; }
-.pf-ptable .pf-income-first { border-left: 2px solid var(--border); }
+/* Balance history width: a header wraps onto a second line instead of forcing its column wide; side padding is tighter. */
+.pf-ptable .ds-table th { white-space: normal; vertical-align: bottom; padding-left: 10px; padding-right: 10px; }
+.pf-ptable .ds-table td { padding-left: 10px; padding-right: 10px; }
+/* If the table is still wider than the card it scrolls sideways with the Period column held on the left. */
+.pf-ptable .ds-table-wrap--x .ds-table thead tr:last-child th:first-child,
+.pf-ptable .ds-table-wrap--x .ds-table tbody td:first-child { position: sticky; left: 0; z-index: 1; background: var(--card); box-shadow: 1px 0 0 var(--border-table); }
+.pf-ptable .ds-table-wrap--x .ds-table tbody tr.ds-row:hover td:first-child { background: color-mix(in srgb, var(--lav) 55%, var(--card)); }
 .pf-tablenote { margin: 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--muted); }
