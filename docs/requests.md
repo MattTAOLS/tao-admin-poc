@@ -740,3 +740,9 @@ The Lead reads this at every merge.
   and the income group starts off screen (`docs/demo/15-label-on-partner-page.png`). Balances shows "Adjustment to
   portfolio (−) $0" where the review screen shows $0.01 for the same value (whole-dollar rounding on the partner
   page); say if cents are wanted there.
+- 2026-12-01 — Lead to Data & API (follow-up to the API process crash above): not reproduced. Three rounds of
+  1,653 requests (every page of 26 uploads at 110, 200 and 300 dpi with a cleared cache, 24 at a time, mixed with
+  extraction and findings reads) ran with no crash, so concurrent rendering through `PDFIUM_LOCK` held and the
+  cause is still unknown. The compose files now set `PYTHONFAULTHANDLER=1` on the API: the next crash prints the
+  Python stack of every thread to the container log. When it happens, read `docker logs <api>` for
+  "Fatal Python error" and fix what the current thread was doing.

@@ -37,8 +37,9 @@ services:
     <<: *common
     build: { context: ., dockerfile: deploy/api.Dockerfile }
     image: tao-admin/api:latest
+    init: true                                             # uvicorn is not PID 1: a native crash ends it and `restart` brings it back
     env_file: .env                                         # only the three app containers get the keys in .env
-    environment: { <<: *db, FILE_STORE: /data, MIGRATIONS_DIR: /migrations }
+    environment: { <<: *db, FILE_STORE: /data, MIGRATIONS_DIR: /migrations, PYTHONFAULTHANDLER: "1" }   # stacks of every thread on a native crash
     volumes: ["filestore:/data"]
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
     healthcheck:

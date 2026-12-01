@@ -2031,3 +2031,18 @@ Not covered: the news "asked us to slow down" message (the fixture never rate-li
 page in the larger Corrections dialog beyond what step 10b already does through the search; long labels in dense
 headers; Lighthouse was not re-run. Requests logged: API process crash (Data & API), Profile checkbox race
 (UI-Admin), partner Balance history width and whole-dollar rounding (UI-Partner).
+
+## 2026-12-01 — Lead: the API comes back after a crash
+
+Seen once in six e2e runs: the API server process died with `malloc_consolidate(): invalid chunk size` and, under
+`uvicorn --reload`, stayed dead with the container still up. Cause not found: a load test of about 5,000 page
+renders, 24 at a time, did not reproduce it.
+
+Changed (`docker-compose.yml`, `docker-compose.prod.yml`): the API runs under `init: true` with
+`restart: unless-stopped` and `PYTHONFAULTHANDLER=1`; the dev stack starts uvicorn without `--reload` unless
+`API_RELOAD=--reload` is set. Checked on the private stack by sending SIGABRT to the server process: the log got
+"Fatal Python error: Aborted" with every thread's stack, Docker restarted the container (restart count 1) and
+`/health` answered again after 12 s. The production file was parsed (`docker compose config`), not run.
+
+Still open: the cause of the crash (request to Data & API). A request in flight when the process dies fails; the
+browser shows its usual load error until the next request.
