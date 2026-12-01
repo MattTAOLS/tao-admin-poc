@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import '@/design/test-utils'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, within, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
+import { act, render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { App } from '@/shell/App'
@@ -10,7 +11,10 @@ import { sessionStore } from '@/shell/session'
 import { headerStore } from '@/shell/header'
 import { ADMIN_PAGES, PARTNER_PAGES } from '@/shell/pages'
 import { mockApi, ME, PARTNER_ME } from '@/shell/__tests__/mockApi'
-import { formatAmount, formatDate } from '../common'
+import { formatAmount, formatDate, keepUnsaved } from '../common'
+import { PrefsCard } from '../ProfilePage'
+import { ToastProvider } from '@/design/components'
+import type { NotificationPref } from '@/shell/types'
 
 function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }
 function signIn(role: string, id: string, path: string) {
@@ -245,5 +249,56 @@ describe('company alerts (wave D)', () => {
     expect(await screen.findByRole('checkbox', { name: 'Adverse media: in the portal' })).toBeTruthy()
     expect(screen.getByText('An adverse media item on a company you follow, once TAO has reviewed it.')).toBeTruthy()
     expect(screen.queryByRole('checkbox', { name: 'Report late: in the portal' })).toBeNull()
+  })
+})
+
+describe('Profile notification preferences: late answers (e2e step 14c)', () => {
+  const NAME = 'Report published: in the portal'
+  /** Each GET of the preferences waits until the test answers it; the card calls nothing else. */
+  function deferredPrefs() {
+    const answers: ((body: unknown) => void)[] = []
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(res => { answers.push(body => res(new Response(JSON.stringify(body), { status: 200 }))) })))
+    return answers
+  }
+  const box = () => screen.getByRole('checkbox', { name: NAME }) as HTMLInputElement
+  const save = () => screen.getByRole('button', { name: 'Save preferences' }) as HTMLButtonElement
+
+  it('two loads (React runs the effect twice in development): nothing can be clicked until both have answered, and the second answer overwrites nothing', async () => {
+    localStorage.setItem(KEY, 'investor_viewer')
+    const answers = deferredPrefs()
+    render(<StrictMode><ToastProvider><PrefsCard partner /></ToastProvider></StrictMode>)
+    await waitFor(() => expect(answers).toHaveLength(2))
+    expect(screen.queryByRole('checkbox', { name: NAME })).toBeNull()   // nothing to click before the first answer
+    await act(async () => { answers[0](PREFS) })
+    // the grid is there, and still disabled: a click does nothing
+    await waitFor(() => expect(box().disabled).toBe(true))
+    expect(box().checked).toBe(true)
+    await userEvent.click(box())
+    expect(box().checked).toBe(true)
+    expect(save().disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Reset to defaults' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { answers[1](PREFS) })
+    await waitFor(() => expect(box().disabled).toBe(false))
+    // required kinds stay locked, and the edit is now possible and can be saved
+    expect((screen.getByRole('checkbox', { name: /Covenant status changed.*always on/ }) as HTMLInputElement).disabled).toBe(true)
+    await userEvent.click(box())
+    expect(box().checked).toBe(false)
+    expect(save().disabled).toBe(false)
+  })
+
+  it('an answer that arrives after an edit keeps the edit and takes everything else from the answer', () => {
+    const saved = PREFS as NotificationPref[]
+    const edited = saved.map(p => (p.kind === 'report_published' ? { ...p, in_app: false } : p))
+    // the refetch says mention moved to the daily digest (changed in another tab); the unsaved switch-off survives
+    const refetched = saved.map(p => (p.kind === 'mention' ? { ...p, digest: 'daily' as const } : p))
+    const out = keepUnsaved(edited, saved, refetched)
+    expect(out.find(p => p.kind === 'report_published')).toEqual({ kind: 'report_published', in_app: false, digest: 'daily', required: false })
+    expect(out.find(p => p.kind === 'mention')!.digest).toBe('daily')
+    // nothing edited: the answer as it is; first load (nothing saved yet): the answer as it is
+    expect(keepUnsaved(saved, saved, refetched)).toEqual(refetched)
+    expect(keepUnsaved([], null, saved)).toEqual(saved)
+    // a kind that became required is taken from the answer, whatever was edited
+    const locked = saved.map(p => (p.kind === 'report_published' ? { ...p, required: true } : p))
+    expect(keepUnsaved(edited, saved, locked).find(p => p.kind === 'report_published')!.in_app).toBe(true)
   })
 })
