@@ -10,7 +10,7 @@ import { useLoad } from '../lib/useLoad'
 import { DealLabelsContext, useDealLabelNames, useDealLabels } from '../lib/dealLabels'
 import { ruleTitle } from '../lib/rules'
 import { formatDateTime, formatMessage, reviewerContext } from '../lib/format'
-import { findingBoxes, focusBox, getPointer } from '../lib/provenance'
+import { findingBoxes, findingPointers, focusBox, getPointer } from '../lib/provenance'
 import { plannedCorrections } from '../lib/corrections'
 import {
   KIND_HINT, MIN_EDIT_REASON, blockText, changeText, editsByPointer, fmtFor, labelFor, numericCandidates, parseValue, plural, sameNumber,
@@ -308,8 +308,8 @@ export function CorrectionReview({ correctionId, uploadId, ex, title, onOpen, on
         <h3 className="rv-section__title">Rules re-run on version {k.version} <span className="rv-muted">· {open.length} open</span></h3>
         {findings.length === 0 ? <p className="rv-allclear">No findings on the corrected values.</p> : findings.map(f => (
           <FindingCard key={f.id} finding={{ ...f, context: reviewerContext(f.context), message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
-            crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, f.fields, f.source_page)} focus={focusBox(ex, f.fields, f.source_page, f.report_value)}
-              onZoom={() => onOpen({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })} /> : undefined}
+            crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, findingPointers(f), f.source_page)} focus={focusBox(ex, findingPointers(f), f.source_page, f.report_value)}
+              onZoom={() => onOpen({ page: f.source_page!, boxes: findingBoxes(ex, findingPointers(f), f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })} /> : undefined}
             actions={admin && waiting && f.status === 'open' && f.severity === 'block' ? <>
               <Button size="sm" onClick={() => setResolving({ finding: f, choice: 'restatement' })} aria-label={`Accept as restatement for ${f.rule_id}`}>Accept as restatement</Button>
               <Button size="sm" onClick={() => setResolving({ finding: f, choice: 'acknowledge' })} aria-label={`Acknowledge ${f.rule_id}`}>Acknowledge</Button>

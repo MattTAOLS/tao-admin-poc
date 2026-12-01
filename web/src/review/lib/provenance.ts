@@ -139,3 +139,16 @@ export function focusBox(ex: Extraction | undefined, fields: string[] | undefine
   }
   return first
 }
+
+/** Rule R23 "Source links verified" (contracts/rules.yaml). */
+export const LINKS_RULE = 'R23'
+
+/** The values a finding is about. For most rules that is `fields`. R23's `fields` is the rule's declared field
+ * (`meta:/source_links`), the same on every finding; the values whose link failed are context.failures[].pointer. */
+export function findingPointers(f: { rule_id?: string; fields?: string[]; context?: Record<string, unknown> | null }): string[] {
+  const fields = f.fields ?? []
+  const failures = f.rule_id === LINKS_RULE ? f.context?.failures : undefined
+  if (!Array.isArray(failures)) return fields
+  const failing = failures.map(x => (x as { pointer?: unknown } | null)?.pointer).filter((p): p is string => typeof p === 'string')
+  return [...new Set([...fields, ...failing])]
+}

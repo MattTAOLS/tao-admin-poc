@@ -29,6 +29,25 @@ export function reviewerContext<T extends Record<string, unknown> | undefined>(c
   return Object.fromEntries(Object.entries(ctx).filter(([k]) => !INTERNAL_CONTEXT_KEYS.includes(k))) as T
 }
 
+/** A finding's context with nothing a card would print as raw JSON or as a raw pointer (R24 lists the income parts
+ * it added up). A key that is a JSON pointer is named by `label`. A `parts` value, either a map of pointer or key to
+ * value or a list of {pointer, value}, becomes one entry per part, in place, in the order the rule wrote them.
+ * Values are the rule engine's; nothing is added up here. The finding itself is not changed. */
+export function readableContext<T extends Record<string, unknown> | undefined>(ctx: T, label: (pointer: string) => string): T {
+  if (!ctx) return ctx
+  const name = (k: string) => (k.startsWith('/') ? label(k) : k)
+  const out: Record<string, unknown> = {}
+  const put = (k: string, v: unknown) => { const key = name(k); out[key in out ? `${key} (part)` : key] = v }
+  for (const [k, v] of Object.entries(ctx)) {
+    if (k === 'parts' && Array.isArray(v) && v.every(p => p && typeof p === 'object' && typeof (p as { pointer?: unknown }).pointer === 'string')) {
+      for (const p of v as { pointer: string; value?: unknown }[]) put(p.pointer, p.value ?? null)
+    } else if (k === 'parts' && v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) put(pk, pv)
+    } else put(k, v)
+  }
+  return out as T
+}
+
 export const money =(v: unknown) => (typeof v === 'number' ? formatCurrency(v) : v == null ? '—' : String(v))
 /** Fractions as stored in the deal object: 0.0179 → 1.79%. */
 export const pct = (v: unknown) => (typeof v === 'number' ? formatPercent(v) : v == null ? '—' : String(v))
