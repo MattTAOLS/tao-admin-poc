@@ -98,6 +98,14 @@ a.ds-btn:hover, a.ds-btn:visited { text-decoration: none; }
 .ds-table th { position: sticky; top: var(--ds-sticky-top, 0px); z-index: 1; background: var(--card); padding: 9px 14px; text-align: left; font: 600 10.5px/1.2 var(--font); letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; border-bottom: 1px solid var(--border-card); }
 .ds-table td { padding: 9px 14px; border-bottom: 1px solid var(--border-table); vertical-align: middle; }
 .ds-table--compact td { padding: 6px 12px; } .ds-table--compact th { padding: 7px 12px; }
+/* Column groups (Column.group): an extra header row with one spanning header per group. The whole thead sticks as one
+   block, so both rows stay in view and no row height has to be measured; its cells are then static. */
+.ds-table--grouped .ds-table__head--sticky { position: sticky; top: var(--ds-sticky-top, 0px); z-index: 1; }
+.ds-table-wrap--scroll .ds-table--grouped .ds-table__head--sticky, .ds-table-wrap--x .ds-table--grouped .ds-table__head--sticky { top: 0; }
+.ds-table--grouped .ds-table__head--sticky th, .ds-table--grouped .ds-table__head--sticky td { position: static; background: var(--card); }
+.ds-table--grouped .ds-table__groups th, .ds-table--grouped .ds-table__groups td { border-bottom: 0; padding-bottom: 2px; }
+.ds-table--grouped .ds-table__group { text-align: center; color: var(--indigo); }
+.ds-table .ds-table__groupedge { border-left: 2px solid var(--border); }
 .ds-table .ds-num { text-align: right; font-variant-numeric: tabular-nums; font-feature-settings: var(--tabular); white-space: nowrap; }
 .ds-table .ds-center { text-align: center; }
 .ds-table .ds-key { color: var(--indigo); font-weight: 600; font-family: var(--font); }

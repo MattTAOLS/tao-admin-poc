@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { Fragment, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { SkeletonBlock } from './SkeletonBlock'
 import { IconChevronRight, IconSort, IconChevronUp, IconChevronDown } from './icons'
 
@@ -20,6 +20,9 @@ export type Column<T> = {
   footer?: ReactNode
   /** Accessible header text when `header` is not plain text (e.g. an icon). */
   ariaLabel?: string
+  /** Column group name. Adjacent columns with the same group share one spanning header in an extra header row above
+   * the column headers, and a divider is drawn where the group starts and where it ends. */
+  group?: string
 }
 
 export type DataTableProps<T> = {
@@ -54,7 +57,7 @@ export type DataTableProps<T> = {
 type Sort = { key: string; dir: 'asc' | 'desc' } | null
 
 /** Dense data table: 13 px Inter, sticky header, numeric columns right-aligned with tabular numerals, optional
- * sort, row expand (panel motion), empty state, loading skeleton. Rows never animate on load. */
+ * column groups (`Column.group`: one spanning header over adjacent columns, both header rows sticky), optional sort, row expand (panel motion), empty state, loading skeleton. Rows never animate on load. */
 export function DataTable<T>({
   columns, rows, rowKey, caption, captionHidden = false, loading = false, skeletonRows = 5, empty, renderExpanded,
   expandedKeys, onExpandedChange, onRowClick, rowLabel, selectedKey, maxHeight, density = 'normal', className,
@@ -65,6 +68,26 @@ export function DataTable<T>({
   const expandable = !!renderExpanded
   const hasFooter = columns.some(c => c.footer !== undefined)
   const colCount = columns.length + (expandable ? 1 : 0)
+  // Column groups: runs of adjacent columns with the same `group`. No column with a group: no extra row, no extra classes.
+  const uid = useId()
+  const grouped = columns.some(c => c.group)
+  const runs = useMemo(() => {
+    const out: { group?: string; span: number; at: number }[] = []
+    columns.forEach((c, n) => {
+      const last = out[out.length - 1]
+      if (last && n > 0 && (last.group || undefined) === (c.group || undefined)) last.span++
+      else out.push({ group: c.group || undefined, span: 1, at: n })
+    })
+    return out
+  }, [columns])
+  /** Id of the group header above column n, or undefined. */
+  const groupId = (n: number) => {
+    if (!grouped || !columns[n].group) return undefined
+    const run = runs.find(r => n >= r.at && n < r.at + r.span)!
+    return `${uid}-group-${run.at}`
+  }
+  /** A divider before the first column of a group and before the first column after it. */
+  const edge = (n: number) => grouped && n > 0 && (columns[n].group || undefined) !== (columns[n - 1].group || undefined)
   // A table wider than its wrapper scrolls sideways inside the wrapper (audit H8) instead of being cut off by the card.
   // Only then does the wrapper become a scroll container, so a table that fits keeps its header sticky under the top bar.
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -112,7 +135,7 @@ export function DataTable<T>({
   }
   const cycleSort = (key: string) => setSort(s => !s || s.key !== key ? { key, dir: 'asc' } : s.dir === 'asc' ? { key, dir: 'desc' } : null)
 
-  const cellClass = (c: Column<T>) => [c.numeric || c.align === 'right' ? 'ds-num' : c.align === 'center' ? 'ds-center' : '', c.emphasis ? 'ds-key' : ''].filter(Boolean).join(' ') || undefined
+  const cellClass = (c: Column<T>, n = -1) => [c.numeric || c.align === 'right' ? 'ds-num' : c.align === 'center' ? 'ds-center' : '', c.emphasis ? 'ds-key' : '', n >= 0 && edge(n) ? 'ds-table__groupedge' : ''].filter(Boolean).join(' ') || undefined
   const onRowKey = (e: KeyboardEvent<HTMLTableRowElement>, row: T) => {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onRowClick?.(row) }
@@ -121,15 +144,23 @@ export function DataTable<T>({
   return (
     <div ref={wrapRef} className={['ds-table-wrap', maxHeight !== undefined && 'ds-table-wrap--scroll', overflowX && 'ds-table-wrap--x', className].filter(Boolean).join(' ')} style={{ maxHeight }} aria-busy={loading || undefined}
       tabIndex={scrolls ? 0 : undefined} role={scrolls ? 'region' : undefined} aria-label={scrolls ? (typeof caption === 'string' ? caption : 'Data table') : undefined}>
-      <table className={['ds-table', density === 'compact' && 'ds-table--compact'].filter(Boolean).join(' ')}>
+      <table className={['ds-table', density === 'compact' && 'ds-table--compact', grouped && 'ds-table--grouped'].filter(Boolean).join(' ')}>
         {caption && <caption className={captionHidden ? 'ds-visually-hidden' : undefined}>{caption}</caption>}
-        <thead>
+        <thead className={grouped ? 'ds-table__head--sticky' : undefined}>
+          {grouped && (
+            <tr className="ds-table__groups">
+              {expandable && <td className="ds-table__expcell" />}
+              {runs.map(r => r.group
+                ? <th key={r.at} scope="colgroup" colSpan={r.span} id={`${uid}-group-${r.at}`} className={['ds-table__group', r.at > 0 && 'ds-table__groupedge'].filter(Boolean).join(' ')}>{r.group}</th>
+                : <td key={r.at} colSpan={r.span} className={edge(r.at) ? 'ds-table__groupedge' : undefined} />)}
+            </tr>
+          )}
           <tr>
             {expandable && <th className="ds-table__expcell" aria-label="Expand row" />}
-            {columns.map(c => {
+            {columns.map((c, n) => {
               const active = sort?.key === c.key
               return (
-                <th key={c.key} scope="col" className={cellClass({ ...c, emphasis: false })} style={{ width: c.width }}
+                <th key={c.key} scope="col" className={cellClass({ ...c, emphasis: false }, n)} style={{ width: c.width }} headers={groupId(n)}
                   aria-sort={active ? (sort!.dir === 'asc' ? 'ascending' : 'descending') : c.sortValue ? 'none' : undefined}
                   aria-label={c.ariaLabel}>
                   {c.sortValue ? (
@@ -148,7 +179,7 @@ export function DataTable<T>({
             Array.from({ length: skeletonRows }, (_, i) => (
               <tr key={i} className="ds-table__skel">
                 {expandable && <td />}
-                {columns.map(c => <td key={c.key} className={cellClass(c)}><SkeletonBlock height={10} width={c.numeric ? '60%' : '80%'} style={c.numeric ? { marginLeft: 'auto' } : undefined} /></td>)}
+                {columns.map((c, n) => <td key={c.key} className={cellClass(c, n)}><SkeletonBlock height={10} width={c.numeric ? '60%' : '80%'} style={c.numeric ? { marginLeft: 'auto' } : undefined} /></td>)}
               </tr>
             ))
           ) : sorted.length === 0 ? (
@@ -181,8 +212,8 @@ export function DataTable<T>({
                       )}
                     </td>
                   )}
-                  {columns.map(c => (
-                    <td key={c.key} className={cellClass(c)}>{c.render ? c.render(row, i) : String((row as Record<string, unknown>)[c.key] ?? '—')}</td>
+                  {columns.map((c, n) => (
+                    <td key={c.key} className={cellClass(c, n)}>{c.render ? c.render(row, i) : String((row as Record<string, unknown>)[c.key] ?? '—')}</td>
                   ))}
                 </tr>
                 {open && (
@@ -198,7 +229,7 @@ export function DataTable<T>({
           <tfoot>
             <tr>
               {expandable && <td />}
-              {columns.map(c => <td key={c.key} className={cellClass({ ...c, emphasis: false })}>{c.footer}</td>)}
+              {columns.map((c, n) => <td key={c.key} className={cellClass({ ...c, emphasis: false }, n)}>{c.footer}</td>)}
             </tr>
           </tfoot>
         )}
