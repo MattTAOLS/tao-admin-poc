@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { Meta, StoryObj } from '@storybook/react'
 import { DataTable, Card, Button, CovenantPill, formatCurrency, formatPercent, formatNumber, type Column } from '../components'
-import { programMove, num, type DealDash, type Covenant } from './fixtures'
+import { programMove, monedaPeriods, num, type DealDash, type Covenant, type PeriodRow } from './fixtures'
 
 const meta: Meta = { title: 'Design System/DataTable', tags: ['autodocs'] }
 export default meta
@@ -63,6 +63,31 @@ export const StickyHeaderScroll: S = {
     const cols: Column<(typeof rows)[number]>[] = [{ key: 'deal', header: 'Deal', emphasis: true, render: r => r.deal }, ...(covCols as Column<(typeof rows)[number]>[])]
     return <Card title={`All covenants (${formatNumber(rows.length)})`} padding="flush"><DataTable columns={cols} rows={rows} rowKey={r => r.key} maxHeight={360} density="compact" caption="All covenants" captionHidden /></Card>
   },
+}
+
+const money = (k: keyof PeriodRow) => (r: PeriodRow) => formatCurrency(r[k] as number)
+const OFF_BALANCE = 'Not part of the balance'
+const periodCols: Column<PeriodRow>[] = [
+  { key: 'period', header: 'Period', emphasis: true },
+  { key: 'opening', header: 'Opening', numeric: true, render: money('opening_balance') },
+  { key: 'principal', header: 'Principal', numeric: true, render: money('principal') },
+  { key: 'prepay', header: 'Prepayments', numeric: true, render: money('principal_prepayments') },
+  { key: 'losses', header: 'Losses', numeric: true, render: money('losses') },
+  { key: 'closing', header: 'Closing', numeric: true, render: money('closing_balance') },
+  { key: 'interest', header: 'Interest', numeric: true, group: OFF_BALANCE, render: money('interest'), sortValue: r => r.interest },
+  { key: 'recoveries', header: 'Recoveries', numeric: true, group: OFF_BALANCE, render: money('recoveries') },
+  { key: 'contracts', header: 'Contracts', numeric: true, render: r => formatNumber(r.closing_contracts) },
+]
+
+/** Column group: `group` on adjacent columns gives one spanning header in an extra header row, with a divider where the
+ * group starts and where it ends. Moneda's balance history from the real deal object. */
+export const ColumnGroup: S = {
+  render: () => <Card title="Balance history · Moneda Capital Corp" padding="flush"><DataTable columns={periodCols} rows={monedaPeriods} rowKey={r => r.period} density="compact" caption="Balance history" captionHidden /></Card>,
+}
+
+/** Column group in a fixed-height table: both header rows stay in view while the body scrolls. */
+export const ColumnGroupSticky: S = {
+  render: () => <Card title="Balance history, scrolling" padding="flush"><DataTable columns={periodCols} rows={[...monedaPeriods].reverse()} rowKey={r => r.period} maxHeight={120} density="compact" caption="Balance history" captionHidden /></Card>,
 }
 
 export const Loading: S = { render: () => <Card padding="flush" title="Loading"><DataTable columns={dealCols} rows={[]} rowKey={d => d.deal_slug} loading /></Card> }
