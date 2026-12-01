@@ -513,6 +513,26 @@ def _fx_continuity(d, p, tol):
     reval = sum(eq_now[k] - eq_before[k] for k in common if k in eq_now and k in eq_before and not any(b["currency"] == k for b in breaks))
     return {"currencies": common, "breaks": breaks, "break_in_reporting_currency": _r(break_in_rep), "revaluation": _r(reval), "spot_rate": spot, "prior_spot_rate": pspot}
 
+def _tranche_rows(rows):
+    """[(key, row)] for all_tranches, the key telling apart rows that share a tranche number. The MOVE multicurrency
+    layout (Finloc) lists a tranche once per currency page, CAD page first, and a row carries only tranche / opening
+    / closing: the key is (tranche number, currency) where a row names its currency, else (tranche number, which
+    occurrence of that number in the list this is). A list where every number appears once keys exactly as the
+    number alone did. Keyed by number only, Finloc's USD row for tranche 13 (closing 0) replaced the CAD row and the
+    tranche looked new every month."""
+    out, seen = [], {}
+    for t in rows if isinstance(rows, list) else []:
+        if not isinstance(t, dict): continue
+        n = t.get("tranche"); ccy = t.get("currency")
+        nth = seen[n] = seen.get(n, -1) + 1
+        out.append(((n, ccy.upper()) if isinstance(ccy, str) and ccy else (n, nth), t))
+    return out
+
+def _new_tranches(d, p):
+    """(prior closing by tranche key, rows of d's all_tranches funded since p: an opening now, absent or zero before)."""
+    prior_open = {k: t.get("closing") or 0 for k, t in _tranche_rows(_get(p, "/tranche_balance/all_tranches"))}
+    return prior_open, [t for k, t in _tranche_rows(_get(d, "/tranche_balance/all_tranches")) if (t.get("opening") or 0) and not prior_open.get(k)]
+
 def opening_equals_prior_closing(rule, ex, ctx, tol):
     """Needs the prior published deal (ctx.prior); without one (first upload) there is nothing to compare.
     A gap equal to the opening balance of tranches funded since the prior report (present in all_tranches now,
@@ -523,8 +543,7 @@ def opening_equals_prior_closing(rule, ex, ctx, tol):
     d, p = ex["deal"], ctx.prior; out = []
     op, pc = _get(d, "/tranche_balance/opening"), _get(p, "/tranche_balance/closing")
     oc, pcc = _get(d, "/contracts/opening"), _get(p, "/contracts/closing")
-    prior_open = {t.get("tranche"): t.get("closing") or 0 for t in _get(p, "/tranche_balance/all_tranches") or []}
-    new = [t for t in _get(d, "/tranche_balance/all_tranches") or [] if (t.get("opening") or 0) and not prior_open.get(t.get("tranche"))]
+    prior_open, new = _new_tranches(d, p)
     if prior_open: explained = sum(t["opening"] for t in new)
     else:   # prior object without a tranche list: fall back to the pipeline's own discontinuity record for this period
         disc = next((x for x in d.get("balance_discontinuities") or [] if x.get("field") == "Tranche Balance" and period_key(x.get("period")) == period_key(d.get("collection_period"))), None)
