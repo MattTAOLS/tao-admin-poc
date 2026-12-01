@@ -1313,7 +1313,7 @@ def _user_change(s: Session, c: Caller, u: AppUser, change: str, before, after, 
 def _me_dict(s: Session, c: Caller) -> dict:
     u = _me(s, c)
     return {"user": people.user_dict(s, u) if u else None, "role": c.role, "partner_slug": c.partner if not c.is_tao else None,
-            "display": people.display(s, u), "features": {"companies": c.is_tao or _profiles_on(s)}}
+            "display": people.display(s, u), "features": {"companies": c.is_tao or _profiles_on(s), "news": companies.news_enabled()}}
 
 
 class AppUserCreate(BaseModel):
@@ -1603,6 +1603,8 @@ def _my_notifications(s: Session, c: Caller, partner: str | None, tab: str = "al
         q = notify.visible_to_partner(q, [p.slug for p in visible_programs(s, partner)])
         if not _profiles_on(s):                           # company profiles switched off: their alerts go quiet too
             q = q.where(Notification.kind.not_in(people.COMPANY_KINDS))
+    if not companies.news_enabled():                      # wave H: news is not part of this installation; its alerts are not shown
+        q = q.where(Notification.kind.not_in(people.COMPANY_KINDS))
     if tab != "all":
         q = q.where(Notification.kind.in_(people.TABS[tab]))
     return q
@@ -2270,7 +2272,9 @@ def run_news_now(company_slug: str | None = Query(default=None), c: Caller = Dep
                  q=Depends(get_news_queue)):
     """Queues a manual run: a news_run row (trigger manual, status queued), its id LPUSHed to the news queue. If the queue
     cannot be reached the run is recorded as failed (errors say why) and still returned. With company_slug the run covers
-    that company only (Run now on a company profile) and does not need the daily search to be on."""
+    that company only (Run now on a company profile) and does not need the daily search to be on. Wave H: 409 feeds_off
+    while news is not part of this installation (FEATURE_NEWS), with or without company_slug; nothing is written."""
+    _news_on_or_409()
     if company_slug is not None:
         if s.get(Company, company_slug) is None:
             raise err(404, "not_found", f"no company {company_slug}")
@@ -2278,6 +2282,11 @@ def run_news_now(company_slug: str | None = Query(default=None), c: Caller = Dep
     if not (people.get_setting(s, "company_feeds") or {}).get("enabled"):
         raise err(409, "feeds_off", "company feeds are switched off (System settings, company_feeds.enabled)")
     return _queue_news_run(s, c, q, "manual")
+
+
+def _news_on_or_409() -> None:
+    if not companies.news_enabled():
+        raise err(409, "feeds_off", "News is not part of this version.")
 
 
 def _queue_news_run(s: Session, c: Caller, q, trigger: str, company_slug: str | None = None) -> dict:
@@ -2307,7 +2316,9 @@ def _queue_news_run(s: Session, c: Caller, q, trigger: str, company_slug: str | 
 
 @app.post(API + "/news/recheck", status_code=202)
 def recheck_news(c: Caller = Depends(admin_caller), s: Session = Depends(get_db), q=Depends(get_news_queue)):
-    """Wave E (E9): re-check every stored story. A run with trigger recheck, queued like Run now; allowed while feeds are off."""
+    """Wave E (E9): re-check every stored story. A run with trigger recheck, queued like Run now; allowed while feeds are off
+    (the company_feeds setting), but 409 feeds_off while news is not part of this installation (wave H, FEATURE_NEWS)."""
+    _news_on_or_409()
     return _queue_news_run(s, c, q, "recheck")
 
 

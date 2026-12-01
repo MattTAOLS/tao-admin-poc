@@ -13,6 +13,7 @@ from app.main import app
 from app.models import NewsItem, NewsRun, NewsSource, utcnow
 
 ESSEX = "essex-lease-financial-corp"
+pytestmark = pytest.mark.usefixtures("news_on")      # wave H: this module covers news with the switch on (FEATURE_NEWS=1)
 SECRET = "erk-live-0123456789abcdefWXYZ"          # 29 characters: last4 WXYZ
 SHORT = "tiny-key"                                # under 12: set, no last4
 REASON = "client supplied its key"
