@@ -753,3 +753,9 @@ drop every request for one page load (`ERR_NETWORK_CHANGED`, step 12a); (2) the 
 every later request timed out (logged for Data & API in `docs/requests.md`); (3) step 14c unticked a Profile
 checkbox before the saved preferences had loaded and the click was overwritten; the spec now waits for the page to
 finish loading (the race in the Profile page is logged for UI-Admin).
+
+**Wave G run, 2026-12-01.** On `integration/wave-g` (6145b98: design system column groups, partner and review
+tables on them, labels wait, Profile fix, R24, R23 stable fields, API and news changes), private stack, fresh
+database: 50 of 50, tests 15 min 0 s. No spec changed. Screenshots retaken by that run. The R11 change (32ea6e8)
+was merged after it and is covered by the rules suite, not by a second e2e run. Lighthouse accessibility after the
+run: 100 on the TAO Admin dashboard, the Review report, the Portfolio executive summary and the Deal page.
