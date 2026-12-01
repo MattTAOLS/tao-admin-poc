@@ -15,12 +15,15 @@ import {
 } from './settings'
 import NewsSourcesSection, { RECHECK_TEXT, RecheckDialog, RunStatsCell } from './NewsSourcesSection'
 import { TRIGGER_LABEL } from './newsSources'
+import { NEWS_KINDS, NEWS_SETTING, useNewsOn } from './features'
 
 const RULES = parseRules(rulesYaml)
 const SECTIONS = [
   ['programs', 'Programs and deals'], ['rules', 'Validation rules'], ['calendar', 'Reporting calendar'], ['notifications', 'Notifications'],
   ['companies', 'Companies and news'], ['sources', 'News sources'], ['retention', 'Data retention and audit'], ['branding', 'Partner branding'], ['integrations', 'Integrations'], ['maintenance', 'Maintenance'],
 ] as const
+/** While news is off (Me.features.news): no News sources section, and section 5 is the partner switch only. */
+const sectionsFor = (news: boolean) => SECTIONS.filter(([id]) => news || id !== 'sources').map(([id, label]) => [id, !news && id === 'companies' ? 'Companies' : label] as const)
 
 type Draft = {
   partner_notifications_enabled: boolean; reporting_calendar: Calendar; notification_defaults: Defaults; publish_note_templates: Templates
@@ -47,6 +50,7 @@ function Section({ id, n, title, tag, subtitle, children, actions }: { id: strin
 export default function SystemSettingsPage() {
   const role = useRole()
   const admin = role === 'tao_admin'
+  const news = useNewsOn()
   const { toast } = useToast()
   const res = useResource(() => (admin ? Promise.all([settingsApi.list(), adminApi.programs(), adminApi.deals(), adminApi.partners()]) : Promise.resolve(null)), [role])
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -95,7 +99,11 @@ export default function SystemSettingsPage() {
   if (res.error) return <LoadError error={res.error} onRetry={res.reload} />
   if (!loaded || !draft) return <Card><p className="adm-muted">Loading settings…</p></Card>
 
-  const changed = changedKeys(loaded.start, draft, forced)
+  // While news is off its setting is neither checked nor saved; the stored value stays as it is.
+  const changed = changedKeys(loaded.start, draft, forced).filter(k => news || k !== NEWS_SETTING)
+  const bad = invalid(draft, news)
+  const sections = sectionsFor(news)
+  const num = (id: string) => sections.findIndex(([x]) => x === id) + 1
   const force = (k: string) => setForced(f => (f.includes(k) ? f : [...f, k]))
   const dealName = (s: string) => deals.find(d => d.slug === s)?.name ?? s
   const programName = (s: string) => programs.find(p => p.slug === s)?.name ?? s
@@ -118,26 +126,28 @@ export default function SystemSettingsPage() {
   const roles = ROLES.map(r => r.id).filter(r => draft.notification_defaults[r]?.length)
   const kinds = KIND_ORDER.filter(k => roles.some(r => draft.notification_defaults[r]!.some(p => p.kind === k)))
     .concat([...new Set(roles.flatMap(r => draft.notification_defaults[r]!.map(p => p.kind)))].filter(k => !KIND_ORDER.includes(k)))
+    // News off: the adverse media and negative news rows are not listed. They stay in the draft, so a save sends them back unchanged.
+    .filter(k => news || !NEWS_KINDS.includes(k))
 
   return (
     <div className="adm-stack adm-settings">
       <div className="adm-settingsbar">
         <nav className="adm-toc" aria-label="Settings sections">
-          {SECTIONS.map(([id, label], i) => <a key={id} href={`#set-${id}`}>{i + 1} {label}</a>)}
+          {sections.map(([id, label], i) => <a key={id} href={`#set-${id}`}>{i + 1} {label}</a>)}
         </nav>
         <div className="adm-actions">
           <Button as="link" to="/admin/settings/users/audit?tab=platform&action=settings_change" variant="ghost">Settings history</Button>
-          <Button variant="primary" disabled={changed.length === 0 || invalid(draft)} onClick={() => setSaving(true)}>Save changes</Button>
+          <Button variant="primary" disabled={changed.length === 0 || bad} onClick={() => setSaving(true)}>Save changes</Button>
         </div>
       </div>
       {changed.length > 0 && (
         <div className="adm-note adm-note--warn adm-unsaved" role="status">
-          Not saved yet: {changed.map(k => SETTING_LABEL[k]).join(', ')}.{invalid(draft) ? ' Fix the fields marked in red first.' : ''}{' '}
+          Not saved yet: {changed.map(k => SETTING_LABEL[k]).join(', ')}.{bad ? ' Fix the fields marked in red first.' : ''}{' '}
           <Button size="sm" variant="ghost" onClick={() => { setDraft(loaded.start); setForced([]) }}>Discard</Button>
         </div>
       )}
 
-      <Section id="programs" n={1} title="Programs and deals" tag="shows"
+      <Section id="programs" n={num('programs')} title="Programs and deals" tag="shows"
         subtitle={<>From master data. Limits and covenants are edited on the <TextLink to="/admin/partners">Program / facility record</TextLink>, not here. Extraction templates are locked.</>}>
         <div className="adm-scroll">
           <table className="adm-plain">
@@ -171,7 +181,7 @@ export default function SystemSettingsPage() {
         <p className="adm-hint">A template decides how the PDF is read, so changing it would change extraction. Adding a deal or a template stays a developer task.</p>
       </Section>
 
-      <Section id="rules" n={2} title="Validation rules" tag="shows"
+      <Section id="rules" n={num('rules')} title="Validation rules" tag="shows"
         subtitle={`contracts/rules.yaml version ${RULES.version}. Severity: Block = cannot publish · Review = goes to the approval queue · Note = shown only.`}>
         <div className="adm-note">Rules, severities and tolerances are read-only here. To change one, request it from the Lead: it is a change to the controls, made in contracts/rules.yaml with the rules tests, and it shows here with its new version.</div>
         <div className="adm-grid-2">
@@ -205,7 +215,7 @@ export default function SystemSettingsPage() {
         <p className="adm-hint">Phase 3 rules are listed so the catalogue is complete; they do not run in the POC.</p>
       </Section>
 
-      <Section id="calendar" n={3} title="Reporting calendar" tag="new"
+      <Section id="calendar" n={num('calendar')} title="Reporting calendar" tag="new"
         subtitle={<>The day of the month each deal’s SetRep is expected. It now drives “Next report due” and the late-report alert on company pages. {stamp('reporting_calendar')}</>}>
         {loaded.suggestedDays.length > 0 && (
           <div className="adm-note">
@@ -240,7 +250,7 @@ export default function SystemSettingsPage() {
         <p className="adm-hint">Overdue notifications go to the TAO team only (S3). Partners who can see company pages see the late-report alert there. A day after the end of a short month means its last day.</p>
       </Section>
 
-      <Section id="notifications" n={4} title="Notifications" tag="new" subtitle="Who is told, and what a new user gets before they change their Profile. Email is coming later; in-app only in phase 2.">
+      <Section id="notifications" n={num('notifications')} title="Notifications" tag="new" subtitle="Who is told, and what a new user gets before they change their Profile. Email is coming later; in-app only in phase 2.">
         <div className={`adm-switchrow${draft.partner_notifications_enabled ? ' is-on' : ''}`}>
           <label className="adm-check">
             <input type="checkbox" role="switch" checked={draft.partner_notifications_enabled} aria-describedby="set-pn-warn"
@@ -303,19 +313,21 @@ export default function SystemSettingsPage() {
         </div>
       </Section>
 
-      <Section id="companies" n={5} title="Companies and news" tag="new"
-        subtitle="The daily news and adverse media search behind the company pages, and whether partners see those pages.">
-        <CompaniesSection draft={draft.company_feeds} partnerOn={draft.company_profiles_partner_enabled} savedFeeds={loaded.saved.company_feeds}
+      <Section id="companies" n={num('companies')} title={news ? 'Companies and news' : 'Companies'} tag="new"
+        subtitle={news ? 'The daily news and adverse media search behind the company pages, and whether partners see those pages.' : 'Whether partners see the company pages.'}>
+        <CompaniesSection news={news} draft={draft.company_feeds} partnerOn={draft.company_profiles_partner_enabled} savedFeeds={loaded.saved.company_feeds}
           onFeeds={v => set('company_feeds', v)} onPartner={v => set('company_profiles_partner_enabled', v)}
           stampFeeds={stamp('company_feeds')} stampPartner={stamp('company_profiles_partner_enabled')} />
       </Section>
 
-      <Section id="sources" n={6} title="News sources" tag="new"
-        subtitle="Paid news search with the client’s own accounts: on or off per source, keys, and a connection test. TAO Admin only.">
-        <NewsSourcesSection />
-      </Section>
+      {news && (
+        <Section id="sources" n={num('sources')} title="News sources" tag="new"
+          subtitle="Paid news search with the client’s own accounts: on or off per source, keys, and a connection test. TAO Admin only.">
+          <NewsSourcesSection />
+        </Section>
+      )}
 
-      <Section id="retention" n={7} title="Data retention and audit" tag="shows" subtitle="Decided: kept indefinitely. TAO hosts the data; nothing here can delete it.">
+      <Section id="retention" n={num('retention')} title="Data retention and audit" tag="shows" subtitle="Decided: kept indefinitely. TAO hosts the data; nothing here can delete it.">
         <table className="adm-plain">
           <caption className="ds-visually-hidden">Retention</caption>
           <thead><tr><th scope="col">Data</th><th scope="col">Kept for</th></tr></thead>
@@ -336,7 +348,7 @@ export default function SystemSettingsPage() {
         <p className="adm-hint">Each export is itself recorded on the Platform tab.</p>
       </Section>
 
-      <Section id="branding" n={8} title="Partner branding" tag="later" subtitle="Name, subtitle, logo and email footer per partner portal. Not built in phase 2.">
+      <Section id="branding" n={num('branding')} title="Partner branding" tag="later" subtitle="Name, subtitle, logo and email footer per partner portal. Not built in phase 2.">
         <table className="adm-plain">
           <caption className="ds-visually-hidden">Partner branding</caption>
           <thead><tr><th scope="col">Partner</th><th scope="col">Portal name</th><th scope="col">Logo</th></tr></thead>
@@ -345,11 +357,11 @@ export default function SystemSettingsPage() {
         <p className="adm-hint">Colours stay on the portal’s tokens: status colours carry meaning (OK, WATCH, BREACH) and do not change per partner.</p>
       </Section>
 
-      <Section id="integrations" n={9} title="Integrations" tag="later" subtitle="API keys, webhooks and chat. After real sign-in exists.">
-        <p className="adm-muted">No keys and no webhooks. The POC API trusts the role switcher and has no keys. The news search is set up in <a href="#set-companies">Companies and news</a>; keys for paid news sources are under <a href="#set-sources">News sources</a>.</p>
+      <Section id="integrations" n={num('integrations')} title="Integrations" tag="later" subtitle="API keys, webhooks and chat. After real sign-in exists.">
+        <p className="adm-muted">No keys and no webhooks. The POC API trusts the role switcher and has no keys.{news && <> The news search is set up in <a href="#set-companies">Companies and news</a>; keys for paid news sources are under <a href="#set-sources">News sources</a>.</>}</p>
       </Section>
 
-      <Section id="maintenance" n={10} title="Maintenance" tag="shows" subtitle="Jobs that run by hand. None re-reads a PDF.">
+      <Section id="maintenance" n={num('maintenance')} title="Maintenance" tag="shows" subtitle="Jobs that run by hand. None re-reads a PDF.">
         <table className="adm-plain">
           <caption className="ds-visually-hidden">Maintenance jobs</caption>
           <thead><tr><th scope="col">Job</th><th scope="col">What it does</th><th scope="col">Where</th></tr></thead>
@@ -386,12 +398,12 @@ function DayInput({ label, value, invalid, onChange }: { label: string; value: n
       onChange={e => { setText(e.target.value); const t = e.target.value.trim(); onChange(t === '' ? undefined : Number(t)) }} />
   )
 }
-const invalid = (d: Draft) => Object.values(d.reporting_calendar).some(v => !validDay(v)) || Object.keys(feedsErrors(d.company_feeds)).length > 0
+const invalid = (d: Draft, news: boolean) => Object.values(d.reporting_calendar).some(v => !validDay(v)) || (news && Object.keys(feedsErrors(d.company_feeds)).length > 0)
 
 /** Section 5: the news search switch (company_feeds) and the partner switch (company_profiles_partner_enabled). Both are
  * saved with the rest through Save changes; the run list and Run now act at once. */
-function CompaniesSection({ draft, partnerOn, savedFeeds, onFeeds, onPartner, stampFeeds, stampPartner }: {
-  draft: Feeds; partnerOn: boolean; savedFeeds: Feeds; onFeeds: (f: Feeds) => void; onPartner: (v: boolean) => void; stampFeeds: string; stampPartner: string
+function CompaniesSection({ news, draft, partnerOn, savedFeeds, onFeeds, onPartner, stampFeeds, stampPartner }: {
+  news: boolean; draft: Feeds; partnerOn: boolean; savedFeeds: Feeds; onFeeds: (f: Feeds) => void; onPartner: (v: boolean) => void; stampFeeds: string; stampPartner: string
 }) {
   const errs = feedsErrors(draft)
   /** The cap as typed, so "12.5" or "abc" stay on screen with their error; follows the draft when it changes elsewhere (Discard). */
@@ -400,6 +412,24 @@ function CompaniesSection({ draft, partnerOn, savedFeeds, onFeeds, onPartner, st
   const zones = useMemo(() => timeZones(draft.time_zone), [draft.time_zone])
   const toggleSource = (id: Feeds['sources'][number], on: boolean) =>
     onFeeds({ ...draft, sources: FEED_SOURCES.map(x => x.id).filter(x => (x === id ? on : draft.sources.includes(x))) })
+  const partner = (
+    <>
+      <div className={`adm-switchrow${partnerOn ? ' is-on' : ''}`}>
+        <label className="adm-check">
+          <input type="checkbox" role="switch" checked={partnerOn} aria-describedby="set-cp-what" onChange={e => onPartner(e.target.checked)} />
+          <b>Partners can see company pages</b>
+        </label>
+        <StatusPill tone={partnerOn ? 'ok' : 'neutral'} size="sm">{partnerOn ? 'On' : 'Off'}</StatusPill>
+        <span className="adm-muted">{stampPartner}</span>
+      </div>
+      <div id="set-cp-what" className="adm-note adm-note--warn">
+        Off by default; while off, partners have no Companies page. When on, investor and manager users see only companies with a deal in a program
+        shared with them, and only those deals.{news ? ' They see an adverse media item only after a TAO Admin marks it reviewed; open and dismissed items and TAO notes stay with TAO.' : ' TAO notes stay with TAO.'}
+      </div>
+    </>
+  )
+  // News off: the partner switch only. No news setting, no runs list (GET /news/runs is never called).
+  if (!news) return partner
   return (
     <>
       <div className={`adm-switchrow${draft.enabled ? ' is-on' : ''}`}>
@@ -444,19 +474,7 @@ function CompaniesSection({ draft, partnerOn, savedFeeds, onFeeds, onPartner, st
       <NewsRuns feedsOn={savedFeeds.enabled} schedule={`${savedFeeds.run_at} ${savedFeeds.time_zone}`} />
 
       <h3 className="adm-section-title">Partners</h3>
-      <div className={`adm-switchrow${partnerOn ? ' is-on' : ''}`}>
-        <label className="adm-check">
-          <input type="checkbox" role="switch" checked={partnerOn} aria-describedby="set-cp-what" onChange={e => onPartner(e.target.checked)} />
-          <b>Partners can see company pages</b>
-        </label>
-        <StatusPill tone={partnerOn ? 'ok' : 'neutral'} size="sm">{partnerOn ? 'On' : 'Off'}</StatusPill>
-        <span className="adm-muted">{stampPartner}</span>
-      </div>
-      <div id="set-cp-what" className="adm-note adm-note--warn">
-        Off by default; while off, partners have no Companies page. When on, investor and manager users see only companies with a deal in a program
-        shared with them, and only those deals. They see an adverse media item only after a TAO Admin marks it reviewed; open and dismissed items
-        and TAO notes stay with TAO.
-      </div>
+      {partner}
     </>
   )
 }

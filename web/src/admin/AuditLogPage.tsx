@@ -11,6 +11,7 @@ import { LoadError, TextLink, dealOptions, errorText, uploadTarget } from './ui'
 import { ROLE_LABEL, USER_CHANGE_LABEL, subsText, usersApi, type AppUser } from './users'
 import { SETTING_LABEL, cap } from './settings'
 import { TZ, torontoMonth } from './toronto'
+import { NEWS_ACTIONS, isNewsEntry, useNewsOn } from './features'
 
 const UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$/i
 export const ACTION_LABEL: Record<string, string> = {
@@ -502,11 +503,14 @@ function MonthEntries({ scope, month, filters, first, c, caption, onClear, filte
   scope: AuditScope; month: string; filters: Filters; first: number; c: Ctx; caption: string; onClear: () => void; filtered: boolean; count?: number
 }) {
   const [all, setAll] = useState(false)
+  const news = useNewsOn()
   const res = useResource(() => (all ? fetchAll({ scope, month, ...filters }) : adminApi.audit({ scope, month, ...filters, limit: first })),
     [scope, month, filters.action, filters.actor_role, filters.deal_slug, all, first])
   if (res.error) return <LoadError error={res.error} onRetry={res.reload} />
-  const rows = newestFirst(res.data ?? [])
-  const more = !all && rows.length >= first
+  // News off: news and adverse media entries are not listed. "More" goes by what the API returned.
+  const raw = res.data ?? []
+  const rows = newestFirst(news ? raw : raw.filter(e => !isNewsEntry(e)))
+  const more = !all && raw.length >= first
   return (
     <>
       <EntryTable rows={rows} caption={caption} c={c} subjectHeader={scope === 'reports' ? 'Report' : 'Subject'} loading={res.loading && !res.data}
@@ -564,6 +568,7 @@ function History({ scope, months, filters, c, onClear, filtered, exp }: {
 
 /** Search: every month and every tab the role can read, grouped by month (Toronto), newest first. */
 function SearchResults({ q, scopes, filters, c, onClearSearch }: { q: string; scopes: AuditScope[]; filters: Filters; c: Ctx; onClearSearch: () => void }) {
+  const news = useNewsOn()
   const res = useResource(() => Promise.all(scopes.map(scope => fetchAll({ scope, q, ...filters }, SEARCH_PAGES))),
     [q, scopes.join(), filters.action, filters.actor_role, filters.deal_slug])
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
@@ -571,7 +576,7 @@ function SearchResults({ q, scopes, filters, c, onClearSearch }: { q: string; sc
   useEffect(() => { setOpenGroups(new Set()); setFull(new Set()) }, [q])
   if (res.error) return <LoadError error={res.error} onRetry={res.reload} />
   const capped = (res.data ?? []).some(r => r.length >= SEARCH_LIMIT * SEARCH_PAGES)
-  const rows = newestFirst((res.data ?? []).flat())
+  const rows = newestFirst((res.data ?? []).flat().filter(e => news || !isNewsEntry(e)))
   const groups = new Map<string, AuditEntry[]>()
   for (const e of rows) { const m = torontoMonth(e.at); groups.set(m, [...(groups.get(m) ?? []), e]) }
   const list = [...groups.entries()]
@@ -622,14 +627,17 @@ function SearchResults({ q, scopes, filters, c, onClearSearch }: { q: string; sc
 export default function AuditLogPage() {
   const role = useRole()
   const admin = role === 'tao_admin'
+  const news = useNewsOn()
   const [params, setParams] = useSearchParams()
   const get = (k: string) => params.get(k) ?? ''
+  /** News off: the news actions are not offered, and one arriving in the URL (an old link) is not applied. */
+  const offered = (a: string) => news || !NEWS_ACTIONS.includes(a)
   const scope: AuditScope = admin && get('tab') === 'platform' ? 'platform' : 'reports'
   const scopes: AuditScope[] = admin ? ['reports', 'platform'] : ['reports']
   const uploadId = get('upload_id')
   const q = get('q')
-  const filters: Filters = useMemo(() => ({ action: get('action') || undefined, actor_role: get('actor') || undefined, deal_slug: get('deal') || undefined }),
-    [params]) // eslint-disable-line react-hooks/exhaustive-deps
+  const filters: Filters = useMemo(() => ({ action: (offered(get('action')) && get('action')) || undefined, actor_role: get('actor') || undefined, deal_slug: get('deal') || undefined }),
+    [params, news]) // eslint-disable-line react-hooks/exhaustive-deps
   const filtered = !!(filters.action || filters.actor_role || filters.deal_slug)
   const [draft, setDraft] = useState(q)
   useEffect(() => setDraft(q), [q])
@@ -676,7 +684,7 @@ export default function AuditLogPage() {
 
   const actionGroups = [
     { group: 'Reports', options: REPORT_ACTIONS.map(a => ({ value: a, label: ACTION_LABEL[a] ?? a })) },
-    ...(admin ? [{ group: 'Platform', options: PLATFORM_ACTIONS.map(a => ({ value: a, label: ACTION_LABEL[a] ?? a })) }] : []),
+    ...(admin ? [{ group: 'Platform', options: PLATFORM_ACTIONS.filter(offered).map(a => ({ value: a, label: ACTION_LABEL[a] ?? a })) }] : []),
   ]
   const searchLabel = admin ? 'Search every month and both tabs' : 'Search every month'
 
