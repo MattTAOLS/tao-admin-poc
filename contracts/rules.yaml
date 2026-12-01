@@ -351,3 +351,23 @@ rules:
     params: { max_listed: 20 }
     on_failure: review
     message: "{failed} of {checked} source links do not land on their value on the page; first: {first}"
+
+  # Wave G (follow-up to tester decision 2). The extraction writes `interest` as the sum of the income parts the
+  # layout counts and records them in sources[/tranche_balance/interest].derived_from. This rule adds the parts
+  # again and compares. It does not run where `interest` is a plain read (F-PIL 2.0, the servicer report) or on an
+  # extraction from before the income parts.
+  - id: R24
+    layer: arithmetic
+    phase: 1
+    severity: review
+    title: Income parts add up to interest
+    description: >
+      Applies when sources[/tranche_balance/interest] has kind `derived` and a non-empty derived_from. The values at
+      the derived_from pointers (interest_collections, prepayment_penalties and, where the layout counts it,
+      other_interest; a null part counts as 0) must add up to tranche_balance.interest within the money tolerance.
+      The same check runs on the current period_history row when its interest source is derived. Skipped, with no
+      finding, when the source is a read, is missing, or names no parts.
+    fields: [/tranche_balance/interest, /tranche_balance/interest_collections, /tranche_balance/prepayment_penalties, /tranche_balance/other_interest]
+    fn: income_parts_sum
+    on_failure: review
+    message: "Income parts add up to {computed}, the object says interest {interest}; difference {difference}"

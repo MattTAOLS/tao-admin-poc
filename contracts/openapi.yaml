@@ -1195,6 +1195,7 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
     get:
       summary: List uploads (queue and history)
+      description: Every matching upload, newest `uploaded_at` first. No paging. (Stated in wave G; the order is what the API already returned.)
       parameters:
         - { $ref: '#/components/parameters/XRole' }
         - { name: status, in: query, schema: { $ref: '#/components/schemas/UploadStatus' } }
