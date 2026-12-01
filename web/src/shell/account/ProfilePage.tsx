@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, DataTable, Field, Input, Select, SkeletonBlock, StatePanel, StatusPill, useToast, type Column } from '@/design/components'
 import { api } from '../api'
@@ -6,7 +6,7 @@ import { usePageHeader } from '../header'
 import { loadRole, roleLabel, type Role } from '../roles'
 import { sessionStore, useSession } from '../session'
 import type { AppUser, AuditRow, DateFormat, Me, MePatch, NotificationKind, NotificationPref, NumberFormat, Subscription } from '../types'
-import { SignInNote, TAO_ONLY_KINDS, formatAmount, formatDate, formatDateTime, periodLabel, useShell, withDefaults, type ShellId } from './common'
+import { SignInNote, TAO_ONLY_KINDS, formatAmount, formatDate, formatDateTime, keepUnsaved, periodLabel, useShell, withDefaults, type ShellId } from './common'
 import './account.css'
 
 const TAO_ROLES: Role[] = ['tao_admin', 'tao_analyst']
@@ -177,14 +177,25 @@ function DisplayCard({ me }: { me: Me }) {
 /** report_late is TAO only (decision S3): never offered in a partner's preferences, whatever the API lists. */
 export const forShell = (rows: NotificationPref[], partner: boolean) => (partner ? rows.filter(r => !TAO_ONLY_KINDS.includes(r.kind)) : rows)
 
-function PrefsCard({ partner }: { partner: boolean }) {
+export function PrefsCard({ partner }: { partner: boolean }) {
   const [saved, setSaved] = useState<NotificationPref[] | null>(null)
   const [rows, setRows] = useState<NotificationPref[]>([])
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const { toast } = useToast()
+  // Loads in flight. The grid and its buttons are disabled until every one has settled: in development React runs the
+  // effect twice, so two answers arrive, and the second used to overwrite a click made after the first.
+  const [pending, setPending] = useState(0)
+  const ready = pending === 0
+  const shown = useRef(rows); shown.current = rows
+  const last = useRef(saved); last.current = saved
   useEffect(() => {
-    api<NotificationPref[]>('/me/notification-prefs').then(r => { const own = forShell(r, partner); setSaved(own); setRows(own) }).catch(e => setError((e as Error).message || 'Could not load your notification settings.'))
+    setPending(n => n + 1)
+    api<NotificationPref[]>('/me/notification-prefs')
+      // An answer never replaces a change the person has made and not saved.
+      .then(r => { const own = forShell(r, partner); setRows(keepUnsaved(shown.current, last.current, own)); setSaved(own); setError(undefined) })
+      .catch(e => setError((e as Error).message || 'Could not load your notification settings.'))
+      .finally(() => setPending(n => n - 1))
   }, [])
   const dirty = useMemo(() => JSON.stringify(rows) !== JSON.stringify(saved), [rows, saved])
   const put = async (body: NotificationPref[], done: string) => {
@@ -203,17 +214,17 @@ function PrefsCard({ partner }: { partner: boolean }) {
     } },
     { key: 'in_app', header: 'In the portal', render: r => r.required
       ? <span className="acct-lock"><input type="checkbox" checked disabled aria-label={`${PREF_LABEL[r.kind]}: in the portal (always on)`} /> Always on</span>
-      : <input type="checkbox" checked={r.in_app} onChange={e => set(r.kind, { in_app: e.target.checked })} aria-label={`${PREF_LABEL[r.kind]}: in the portal`} /> },
+      : <input type="checkbox" checked={r.in_app} disabled={!ready || busy} onChange={e => set(r.kind, { in_app: e.target.checked })} aria-label={`${PREF_LABEL[r.kind]}: in the portal`} /> },
     { key: 'email', header: 'Email', render: () => <span className="acct-muted">Coming later</span> },
     { key: 'digest', header: 'Email delivery', render: r => (
-      <select className="ds-input acct-select-sm" value={r.digest} onChange={e => set(r.kind, { digest: e.target.value as NotificationPref['digest'] })} aria-label={`${PREF_LABEL[r.kind]}: email delivery`}>
+      <select className="ds-input acct-select-sm" value={r.digest} disabled={!ready || busy} onChange={e => set(r.kind, { digest: e.target.value as NotificationPref['digest'] })} aria-label={`${PREF_LABEL[r.kind]}: email delivery`}>
         <option value="instant">Instant</option><option value="daily">Daily digest</option>
       </select>) },
   ]
   return (
     <Card title="Notification preferences" padding="flush"
       subtitle={partner ? 'Events a partner can receive. Report events come only for the deals you receive.' : 'Report events come only for the deals you receive. Mentions reach you whatever you receive.'}
-      actions={<Button size="sm" variant="ghost" disabled={busy || !saved} onClick={() => void put([], 'Notification settings reset to the defaults')}>Reset to defaults</Button>}>
+      actions={<Button size="sm" variant="ghost" disabled={busy || !saved || !ready} onClick={() => void put([],'Notification settings reset to the defaults')}>Reset to defaults</Button>}>
       {error && <StatePanel kind="error" message={error} />}
       {!error && !saved && <div className="acct-pad"><SkeletonBlock lines={4} /></div>}
       {saved && (
@@ -222,8 +233,8 @@ function PrefsCard({ partner }: { partner: boolean }) {
           <div className="acct-pad">
             <p className="acct-muted">In-app items always arrive at once. Email is coming later: the delivery choice is kept for when it arrives. Covenant changes and corrections cannot be switched off.</p>
             <div className="acct-actions">
-              <Button type="button" variant="ghost" disabled={!dirty || busy} onClick={() => setRows(saved)}>Discard</Button>
-              <Button type="button" variant="primary" disabled={!dirty} loading={busy} onClick={() => void put(rows, 'Notification settings saved')}>Save preferences</Button>
+              <Button type="button" variant="ghost" disabled={!dirty || busy || !ready} onClick={() => setRows(saved)}>Discard</Button>
+              <Button type="button" variant="primary" disabled={!dirty || !ready} loading={busy} onClick={() => void put(rows, 'Notification settings saved')}>Save preferences</Button>
             </div>
           </div>
         </>
