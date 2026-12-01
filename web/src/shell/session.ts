@@ -36,3 +36,9 @@ export const sessionStore = {
 export function useSession(): Session {
   return useSyncExternalStore(sessionStore.subscribe, sessionStore.get, sessionStore.get)
 }
+
+/** One switch from Me.features for any page: `const news = useFeature('news')`. False while GET /me is being read
+ * (features null) and when it is off, so a gated element stays hidden until the server says it is on. */
+export function useFeature(name: keyof Features): boolean {
+  return useSession().features?.[name] === true
+}

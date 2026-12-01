@@ -216,6 +216,8 @@ describe('display formats', () => {
 })
 
 describe('company alerts (wave D)', () => {
+  // Wave H: the news kinds exist only while Me.features.news is on. The off state is in news-switch.test.tsx.
+  const NEWS_ON = { companies: true, news: true }
   const NEW_KINDS = [
     { id: 'c1', kind: 'adverse_media', title: 'Adverse media: TLFC · litigation', link: '/admin/companies/tlfc#adverse', created_at: NOW, read_at: null },
     { id: 'c2', kind: 'negative_news', title: 'Negative news: Essex Lease Financial Corp.', link: '/admin/companies/essex#news', created_at: NOW, read_at: null },
@@ -225,7 +227,7 @@ describe('company alerts (wave D)', () => {
     const { KIND, KIND_TAB } = await import('../NotificationsPage')
     expect([KIND.adverse_media.label, KIND.negative_news.label, KIND.report_late.label]).toEqual(['Adverse media', 'Negative news', 'Report late'])
     for (const k of ['adverse_media', 'negative_news', 'report_late'] as const) { expect(KIND_TAB[k]).toBe('reports'); expect(typeof KIND[k].icon).toBe('function') }
-    const calls = mockApi({ 'GET /me': ME(), 'GET /notifications/unread-count': { total: 3, mentions: 0, reports: 3, system: 0 }, 'GET /notifications': NEW_KINDS })
+    const calls = mockApi({ 'GET /me': ME({ features: NEWS_ON }), 'GET /notifications/unread-count': { total: 3, mentions: 0, reports: 3, system: 0 }, 'GET /notifications': NEW_KINDS })
     signIn('tao_admin', TAO_ID, '/admin/notifications?tab=reports')
     const rows = await screen.findAllByTestId('notification')
     expect(rows.map(r => within(r).getByText(/^(Adverse media|Negative news|Report late)$/).textContent)).toEqual(['Adverse media', 'Negative news', 'Report late'])
@@ -236,7 +238,7 @@ describe('company alerts (wave D)', () => {
   })
   it('preferences: the three kinds with help text for TAO; report_late never offered to a partner', async () => {
     const WAVE_D = [...PREFS, ...['adverse_media', 'negative_news', 'report_late'].map(kind => ({ kind, in_app: true, digest: 'daily', required: false }))]
-    mockApi({ 'GET /me': ME(), 'GET /notifications/unread-count': UNREAD, 'GET /me/notification-prefs': WAVE_D, 'GET /audit': [] })
+    mockApi({ 'GET /me': ME({ features: NEWS_ON }), 'GET /notifications/unread-count': UNREAD, 'GET /me/notification-prefs': WAVE_D, 'GET /audit': [] })
     const { unmount } = signIn('tao_admin', TAO_ID, '/admin/settings/profile')
     expect(await screen.findByRole('checkbox', { name: 'Adverse media: in the portal' })).toBeTruthy()
     expect(screen.getByRole('checkbox', { name: 'Negative news: in the portal' })).toBeTruthy()
@@ -244,7 +246,7 @@ describe('company alerts (wave D)', () => {
     expect(screen.getByText(/no report 5 business days after it was due/)).toBeTruthy()
     expect(screen.getByText(/A new adverse media item .* on a company you follow\./)).toBeTruthy()
     unmount(); localStorage.clear(); headerStore.clear()
-    mockApi({ 'GET /me': PARTNER_ME(), 'GET /notifications/unread-count': UNREAD, 'GET /me/notification-prefs': WAVE_D, 'GET /audit': [], [`GET /users/${PARTNER_ID}/subscriptions`]: [], 'GET /published/portfolio': { partner: 'investor', programs: [] } })
+    mockApi({ 'GET /me': { ...PARTNER_ME(), features: NEWS_ON }, 'GET /notifications/unread-count': UNREAD, 'GET /me/notification-prefs': WAVE_D, 'GET /audit': [], [`GET /users/${PARTNER_ID}/subscriptions`]: [], 'GET /published/portfolio': { partner: 'investor', programs: [] } })
     signIn('investor_viewer', PARTNER_ID, '/investor/settings/profile')
     expect(await screen.findByRole('checkbox', { name: 'Adverse media: in the portal' })).toBeTruthy()
     expect(screen.getByText('An adverse media item on a company you follow, once TAO has reviewed it.')).toBeTruthy()
