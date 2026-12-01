@@ -395,7 +395,7 @@ def test_chained_history_adds_no_findings():
         assert not [m for r, m in chained if r == "R11" and "Restatement" in m], full["deal_slug"]
 
 # ---------- override targets ----------
-TARGET_RULES = {"R05", "R06", "R07", "R08", "R09", "R10", "R17"}
+TARGET_RULES = {"R05", "R06", "R07", "R08", "R09", "R10", "R17", "R24"}
 
 def assert_targets_resolve(deal, findings, where):
     for f in findings:
@@ -415,7 +415,7 @@ def test_every_fixture_target_resolves_to_report_value():
         for case in ("pass", "fail"):
             fx = load(FIX / f"{name}-{case}.json"); fs = mf.evaluate(fx)
             assert_targets_resolve(fx["deal"], fs, f"{name}-{case}"); n += sum("targets" in f for f in fs)
-    assert n == 12   # R05 x6 (base, new-funded, buyback, MOVE adjustment increase, charge-off, balance adjustment), R06, R07, R08, R09, R10, R17
+    assert n == 13   # R05 x6 (base, new-funded, buyback, MOVE adjustment increase, charge-off, balance adjustment), R06, R07, R08, R09, R10, R17, R24
 
 def test_targets_resolve_in_single_and_chained_objects():
     """Seed the same errors in each reference deal as uploaded (one month) and as chained (four months): the current

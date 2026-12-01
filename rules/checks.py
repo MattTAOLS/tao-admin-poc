@@ -887,5 +887,44 @@ def source_links_verified(rule, ex, ctx, tol):
                  "read_back": s.get("read_back"), "note": s.get("verify_note")} for p, s in listed]
     p0, s0 = failed[0]
     first = f"{p0} on page {s0.get('page')}" + (f" ({s0['verify_note']})" if s0.get("verify_note") else "")
-    return [finding(rule, _uid(ex), fields=[p for p, _ in listed], source_page=s0.get("page"),
+    # fields stay the rule's declared field (meta:/source_links) whatever fails: a finding's identity across re-runs is
+    # (rule_id, fields, identity context keys), so the set of failing links must not be part of it. The failing
+    # pointers are in context.failures.
+    return [finding(rule, _uid(ex), source_page=s0.get("page"),
                     context={"failed": len(failed), "checked": checked, "first": first, "failures": failures, "not_listed": len(failed) - len(listed)})]
+
+# ---------- R24 ----------
+def income_parts_sum(rule, ex, ctx, tol):
+    """Where the extraction wrote `interest` as the sum of the income parts the layout counts, the parts must still
+    add up to it. The parts are the pointers in sources[<interest pointer>].derived_from (interest_collections,
+    prepayment_penalties and, where the printed yield formula counts it, other_interest); a null or absent part counts
+    as 0. Checked on /tranche_balance/interest and on the current period_history row's interest, each only when its
+    own source has kind "derived" and names parts. No finding where interest is a plain read (F-PIL 2.0, the servicer
+    report), where the source is missing (an extraction from before the income parts) or where it names no parts.
+    A finding's fields are the interest pointer and the parts counted, so a part the layout prints but does not count
+    (Finloc's other interest) is not outlined."""
+    d = ex.get("deal") or {}
+    sources = ex.get("sources") if isinstance(ex.get("sources"), dict) else {}
+    places = ["/tranche_balance/interest"]
+    i = _current_index(d)
+    if i is not None: places.append(f"/period_history/{i}/interest")
+    out = []
+    for ptr in places:
+        src = sources.get(ptr)
+        if not isinstance(src, dict) or src.get("kind") != "derived": continue
+        named = [p for p in (src.get("derived_from") if isinstance(src.get("derived_from"), list) else []) if isinstance(p, str) and p.startswith("/")]
+        if not named: continue
+        interest = _get(d, ptr)
+        values = [(p, _get(d, p)) for p in named]
+        fields = [ptr] + named
+        bad = ([ptr] if not _num(interest) else []) + [p for p, v in values if v is not None and not _num(v)]
+        if bad:
+            out.append(missing_terms(rule, ex, f"the income parts of {ptr}", [p.rsplit("/", 1)[-1] for p in bad], fields))
+            continue
+        computed = sum(v or 0.0 for _, v in values)
+        if near(computed, interest, tol["currency"]): continue
+        c = {**{p.rsplit("/", 1)[-1]: v for p, v in values}, "computed": round(computed, 2), "interest": round(interest, 2),
+             "parts": [{"pointer": p, "value": v} for p, v in values]}
+        out.append(finding(rule, _uid(ex), our_value=round(computed, 2), report_value=interest, difference=round(interest - computed, 2), tolerance=tol["currency"], unit="currency",
+                           fields=fields, context=c, targets=[ptr]))
+    return out
