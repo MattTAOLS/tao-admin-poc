@@ -1,0 +1,8 @@
+# News and adverse media switched on (they are hidden by default, wave H). For the e2e news steps (12c, 12g, 13) and
+# for anyone who wants to see the news screens. Add after the other files:
+#   docker compose -p <name> -f docker-compose.yml -f scripts/compose.agent.yml -f scripts/compose.news-fixture.yml -f scripts/compose.feature-news.yml up -d
+services:
+  api:
+    environment: { FEATURE_NEWS: "1" }
+  news:
+    environment: { FEATURE_NEWS: "1" }

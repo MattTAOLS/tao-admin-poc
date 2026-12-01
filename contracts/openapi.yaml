@@ -590,10 +590,11 @@ components:
         user: { oneOf: [ { $ref: '#/components/schemas/AppUser' }, { type: 'null' } ], description: 'null in demo mode (no X-User)' }
         features:
           type: object
-          required: [companies]
-          description: 'What the shell may show this caller. companies: true for TAO roles; for partner roles, the setting company_profiles_partner_enabled.'
+          required: [companies, news]
+          description: 'What the shell may show this caller. companies: true for TAO roles; for partner roles, the setting company_profiles_partner_enabled. news (wave H): whether news and adverse media are part of this installation, the same for every caller; false unless the server runs with FEATURE_NEWS=1. While false no screen shows news, adverse media, news sources or news runs, the news worker starts no run, and POST /news/runs and /news/recheck answer 409 feeds_off.'
           properties:
             companies: { type: boolean }
+            news: { type: boolean }
         role: { $ref: '#/components/schemas/Role' }
         partner_slug: { type: [string, 'null'] }
         display: { $ref: '#/components/schemas/DisplayPrefs' }
