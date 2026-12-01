@@ -76,7 +76,14 @@ describe('row tables: width', () => {
   it('review.css: headers may wrap, the first column is sticky on the left, a number and its Edit control share a line', () => {
     const rule = (sel: string) => css.split(/\r?\n/).find(l => l.includes(sel + ' {')) ?? ''
     expect(rule('.rv-rowtable .ds-table th.ds-num')).toMatch(/white-space: normal/)
-    expect(rule('.rv-rowtable .ds-table td')).toMatch(/padding-left: 8px; padding-right: 8px/)
+    expect(rule('.rv-rowtable .ds-table th.ds-num, .rv-rowtable .ds-table td')).toMatch(/padding-left: 6px; padding-right: 6px/)
+    // Wave H: the cell control takes no width (drawn over the gap left of the number), the Source note and the group
+    // heading wrap, and the grouped header sticks at the wrapper's top, not under the shell top bar's offset.
+    expect(rule('.rv-rowtable .ds-table td .rv-ev:not(.rv-ev--edited) > .rv-ev__ctl')).toMatch(/position: absolute; right: 100%/)
+    expect(rule('.rv-rowtable .ds-table td .rv-ev:not(.rv-ev--edited) .rv-ev__btn')).toMatch(/font-size: 0; width: 16px/)
+    expect(rule('.rv-rowtable .ds-table td .rv-carried')).toMatch(/white-space: normal/)
+    expect(rule('.rv-rowtable .ds-table th.ds-table__group')).toMatch(/white-space: normal/)
+    expect(rule('.rv-scroll .ds-table--grouped .ds-table__head--sticky')).toMatch(/top: 0/)
     expect(rule('.rv-rowtable--pin .ds-table tbody tr.ds-row > td:first-child')).toMatch(/position: sticky; left: 0; background: var\(--card\)/)
     // The earlier fix stays: one line per number cell with its Edit control.
     expect(css).toContain('.ds-table td .rv-ev:not(.rv-ev--edited) { flex-wrap: nowrap; white-space: nowrap; }')
