@@ -60,8 +60,8 @@ export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blo
 }
 
 /** Me.features from a /me reply; an older API without the field shows nothing feature-gated. */
-export const featuresOf = (me: Me | null | undefined): Features => ({ companies: me?.features?.companies === true })
-const FEATURES_OFF: Features = { companies: false }
+export const featuresOf = (me: Me | null | undefined): Features => ({ companies: me?.features?.companies === true, news: me?.features?.news === true })
+const FEATURES_OFF: Features = { companies: false, news: false }
 
 /** Resolves the stored user with GET /me. No user stored, a failed call (older API without /me, unknown or deactivated
  * user) or a reply without a user: role-only mode, and X-User stops being sent.
