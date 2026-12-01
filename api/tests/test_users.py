@@ -165,7 +165,7 @@ def test_me_demo_and_user(client):
     r = client.get(V1 + "/me", headers=INV).json()
     assert r == {"user": None, "role": "investor_viewer", "partner_slug": "investor",
                  "display": {"time_zone": "America/Toronto", "date_format": "D MMM YYYY", "number_format": "1,234.56"},
-                 "features": {"companies": False}}
+                 "features": {"companies": False, "news": False}}
     r = client.get(V1 + "/me", headers=H(MA)).json()
     assert r["user"]["id"] == MA and r["role"] == "manager_admin" and r["partner_slug"] == "manager"
     assert client.get(V1 + "/me", headers=TAO).json()["partner_slug"] is None
