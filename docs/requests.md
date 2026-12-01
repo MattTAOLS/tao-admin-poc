@@ -746,3 +746,5 @@ The Lead reads this at every merge.
   cause is still unknown. The compose files now set `PYTHONFAULTHANDLER=1` on the API: the next crash prints the
   Python stack of every thread to the container log. When it happens, read `docker logs <api>` for
   "Fatal Python error" and fix what the current thread was doing.
+- 2026-12-01 — Lead: the 2026-11-27 request to Extraction about `test_m5_move_trust_printed_change[TLFC_LP-202607]`
+  is closed. The test was fixed, not the reading (see `docs/progress.md`).

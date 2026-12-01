@@ -152,11 +152,19 @@ def test_m5_a_misread_closing_count_now_fails_r06():
 
 @needs_samples
 @pytest.mark.slow
-@pytest.mark.parametrize("name", ["Essex - 202607 - SETTREP.pdf", "TLFC_LP-202607-SETTREP.pdf", "Finloc-202607-SETTREP.pdf"])
-def test_m5_move_trust_printed_change(name):
+@pytest.mark.parametrize("name, signed", [("Essex - 202607 - SETTREP.pdf", True), ("TLFC_LP-202607-SETTREP.pdf", False),
+                                          ("Finloc-202607-SETTREP.pdf", True)])
+def test_m5_move_trust_printed_change(name, signed):
+    """change_reported is the figure as printed. Most MOVE Trust reports print a decrease as a negative number;
+    TLFC LP prints it with no sign ("CONTRACT TOTALS 3,036 156 2,880", page 3, every month Apr-Jul 2026). The
+    extraction keeps the printed sign and rule R06 closes the count either way; change_abs carries the real sign."""
     ex = extract(str(MOVE_SAMPLES / name), "move-trust-settrep-v1", upload_id=UID)
     c = ex["deal"]["contracts"]
-    assert c["change_reported"] == c["closing"] - c["opening"]       # MOVE Trust prints a decrease as a negative number
+    decrease = c["closing"] - c["opening"]
+    assert decrease < 0                                               # all three reports show fewer contracts in July
+    assert c["change_reported"] == (decrease if signed else -decrease)
+    assert c["change_abs"] == decrease
+    assert ex["sources"]["/contracts/change_reported"]["verified"] is True   # read back from the page
     assert not findings(ex, rule="R06")
 
 
