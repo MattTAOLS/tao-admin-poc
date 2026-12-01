@@ -288,7 +288,7 @@ def list_uploads(status: str | None = None, deal_slug: str | None = None, collec
     if collection_period:
         _check_period(collection_period, "collection_period")
         qry = qry.where(SetrepUpload.collection_period == collection_period)
-    return [views.upload_dict(s, u) for u in s.scalars(qry.order_by(SetrepUpload.uploaded_at.desc())).all()]
+    return [views.upload_dict(s, u) for u in s.scalars(qry.order_by(SetrepUpload.uploaded_at.desc(), SetrepUpload.id.desc())).all()]   # newest first; id settles equal timestamps
 
 
 @app.get(API + "/uploads/{upload_id}")
@@ -2300,7 +2300,7 @@ def _queue_news_run(s: Session, c: Caller, q, trigger: str, company_slug: str | 
     except Exception as e:                                # queue down: say so on the run instead of leaving it queued forever
         log.error("news queue push failed for %s: %s", r.id, e)
         r.status, r.finished_at = "failed", utcnow()
-        r.errors = [{"company_slug": None, "source": "api", "message": f"news queue unavailable: {str(e)[:200]}"}]
+        r.errors = [{"company_slug": None, "source": "api", "code": "source_down", "message": f"news queue unavailable: {str(e)[:200]}"}]
         s.commit()
     return companies.run_dict(r)
 

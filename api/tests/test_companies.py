@@ -465,6 +465,7 @@ def test_run_now_queue_down_marks_the_run_failed(client):
         setting(client, "company_feeds", {"enabled": True})
         r = client.post(V1 + "/news/runs", headers=TAO)
         assert r.status_code == 202 and r.json()["status"] == "failed" and r.json()["errors"][0]["source"] == "api"
+        assert r.json()["errors"][0]["code"] == "source_down"                                       # NewsRun.errors[].code (contract enum)
         assert client.post(V1 + "/news/runs", headers=TAO).status_code == 202                        # not stuck in run_active
     finally:
         app.dependency_overrides.pop(jobs.get_news_queue, None)

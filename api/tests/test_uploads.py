@@ -91,6 +91,32 @@ def test_list_and_filter_uploads(client):
     assert client.get("/api/v1/uploads", headers=TAO, params={"status": "bogus"}).status_code == 422
 
 
+def test_list_uploads_is_newest_first_and_stable_for_equal_timestamps(client):
+    """Contract: every matching upload, newest uploaded_at first, no paging. Equal timestamps fall back to id, descending."""
+    import datetime as dt
+    from app.models import SetrepUpload
+    ids = [upload(client, period=p).json()["id"] for p in ("2026-09", "2026-10", "2026-11", "2026-12")]
+    old, new, tie_a, tie_b = ids
+    base = dt.datetime(2026, 9, 1, 12, 0, tzinfo=dt.timezone.utc)
+    with db.session() as s:
+        s.get(SetrepUpload, old).uploaded_at = base                                   # created first, oldest
+        s.get(SetrepUpload, new).uploaded_at = base + dt.timedelta(days=2)            # created second, newest
+        s.get(SetrepUpload, tie_a).uploaded_at = base + dt.timedelta(days=1)          # the same instant twice
+        s.get(SetrepUpload, tie_b).uploaded_at = base + dt.timedelta(days=1)
+        s.commit()
+    expected = [new, *sorted((tie_a, tie_b), reverse=True), old]
+    for _ in range(3):
+        listed = client.get("/api/v1/uploads", headers=TAO).json()
+        assert [u["id"] for u in listed] == expected
+        assert [u["uploaded_at"] for u in listed] == sorted((u["uploaded_at"] for u in listed), reverse=True)
+    assert [u["id"] for u in client.get("/api/v1/uploads", headers=ANALYST, params={"deal_slug": DEAL}).json()] == expected
+    assert [u["id"] for u in client.get("/api/v1/uploads", headers=TAO, params={"collection_period": "2026-10"}).json()] == [new]
+    with db.session() as s:                                                           # swap which one is newest: the order follows
+        s.get(SetrepUpload, old).uploaded_at = base + dt.timedelta(days=3)
+        s.commit()
+    assert [u["id"] for u in client.get("/api/v1/uploads", headers=TAO).json()][:2] == [old, new]
+
+
 def test_get_upload(client):
     u = upload(client).json()
     assert client.get(f"/api/v1/uploads/{u['id']}", headers=TAO).json()["id"] == u["id"]
