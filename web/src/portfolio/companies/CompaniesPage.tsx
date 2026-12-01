@@ -14,17 +14,18 @@ import { AdverseCell, DelinquencyCell, FollowStar, NameCell, NewsCell, NewsHeade
 import type { CompanyRow } from './types'
 import {
   ADVERSE_FILTER_LABEL, STATUS_FILTER_LABEL, anyFilter, applyFilters, companiesCsv, companyLinks, downloadText, latestMonth,
-  longMonth, programsOf, readFilters, statusRank, useCaller, useCompaniesEnabled, writeFilters, type Filters,
+  longMonth, programsOf, readFilters, statusRank, useCaller, useCompaniesEnabled, useNewsEnabled, writeFilters, type Filters,
 } from './util'
 import './companies.css'
 
 export default function CompaniesPage() {
   const shell = useShell()
   const { tao } = useCaller()
+  const news = useNewsEnabled()
   usePageHeader({
     title: 'Companies',
     subtitle: tao
-      ? 'The lending companies behind each deal: report performance, covenant status, news and adverse media.'
+      ? `The lending companies behind each deal: report performance${news ? ', covenant status, news and adverse media' : ' and covenant status'}.`
       : 'Lending companies in the programs shared with your organisation.',
     crumbs: [{ label: SHELL_TITLE[shell] }, { label: 'Companies' }],
   })
@@ -48,7 +49,9 @@ export function CompaniesView({ initial }: { initial: CompanyRow[] }) {
   const [rows, setRows] = useState(initial)
   useEffect(() => setRows(initial), [initial])
   const [search, setSearch] = useSearchParams()
-  const f = readFilters(search)
+  // Me.features.news off: no news or adverse media column, filter, count or CSV column.
+  const news = useNewsEnabled()
+  const f = readFilters(search, news)
   const set = (patch: Partial<Filters>) => setSearch(writeFilters({ ...f, ...patch }), { replace: true })
 
   const shown = useMemo(() => applyFilters(rows, f).sort((a, b) => a.name.localeCompare(b.name)), [rows, f.q, f.program, f.industry, f.status, f.adverse, f.following]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -75,9 +78,11 @@ export function CompaniesView({ initial }: { initial: CompanyRow[] }) {
     { key: 'status', header: 'Status', sortValue: r => -statusRank(r.status) * 1000 - r.breach * 10 - r.watch, render: r => <StatusCell r={r} /> },
     { key: 'balance', header: 'Balance', numeric: true, sortValue: r => r.balance, render: r => <Num v={r.balance} kind="money" /> },
     { key: 'delinquency', header: 'Delinquency', numeric: true, sortValue: r => r.delinquency.max, render: r => <DelinquencyCell d={r.delinquency} /> },
-    { key: 'news', header: <NewsHeader label="News 7 days" />, numeric: true, sortValue: r => r.news_7d, render: r => <NewsCell n={r.news_7d} /> },
-    { key: 'adverse', header: 'Adverse media', sortValue: r => (r.adverse.state === 'to_review' ? 0 : r.adverse.state === 'clear' ? 1 : 2) * 1000 - r.adverse.to_review,
-      render: r => <AdverseCell a={r.adverse} /> },
+    ...(news ? [
+      { key: 'news', header: <NewsHeader label="News 7 days" />, numeric: true, sortValue: (r: CompanyRow) => r.news_7d, render: (r: CompanyRow) => <NewsCell n={r.news_7d} /> },
+      { key: 'adverse', header: 'Adverse media', sortValue: (r: CompanyRow) => (r.adverse.state === 'to_review' ? 0 : r.adverse.state === 'clear' ? 1 : 2) * 1000 - r.adverse.to_review,
+        render: (r: CompanyRow) => <AdverseCell a={r.adverse} /> },
+    ] : []),
     ...(tao ? [{ key: 'notes', header: 'Notes', numeric: true, sortValue: (r: CompanyRow) => r.notes ?? 0, render: (r: CompanyRow) => <Num v={r.notes ?? 0} kind="count" /> }] : []),
   ]
 
@@ -92,7 +97,7 @@ export function CompaniesView({ initial }: { initial: CompanyRow[] }) {
 
   const exportCsv = () => {
     const stamp = new Date().toISOString().slice(0, 10)
-    downloadText(`companies-${stamp}.csv`, companiesCsv(shown, tao))
+    downloadText(`companies-${stamp}.csv`, companiesCsv(shown, tao, news))
   }
 
   return (
@@ -101,7 +106,7 @@ export function CompaniesView({ initial }: { initial: CompanyRow[] }) {
         <KpiTile label="Companies" value={<Num v={rows.length} kind="count" />} context={`${dealTotal} deals in ${programs.length} program${programs.length === 1 ? '' : 's'}`} />
         <KpiTile label="Breach" tone={breach ? 'bad' : 'ok'} value={<Num v={breach} kind="count" />} context="companies with a deal in breach" />
         <KpiTile label="Watch" tone={watch ? 'warn' : 'ok'} value={<Num v={watch} kind="count" />} context="worst status is watch" />
-        {tao && <KpiTile label="Adverse media to review" tone={toReview ? 'warn' : 'ok'} value={<Num v={toReview} kind="count" />} context="open items across companies" />}
+        {tao && news && <KpiTile label="Adverse media to review" tone={toReview ? 'warn' : 'ok'} value={<Num v={toReview} kind="count" />} context="open items across companies" />}
       </KpiRow>
 
       <Card padding="pad">
@@ -122,10 +127,12 @@ export function CompaniesView({ initial }: { initial: CompanyRow[] }) {
               <Select value={f.status} onChange={e => set({ status: e.target.value as Filters['status'] })}
                 options={[{ value: '', label: 'Any status' }, ...Object.entries(STATUS_FILTER_LABEL).map(([value, label]) => ({ value, label }))]} />
             </Field>
-            <Field label="Adverse media">
-              <Select value={f.adverse} onChange={e => set({ adverse: e.target.value as Filters['adverse'] })}
-                options={[{ value: '', label: 'Any' }, ...Object.entries(ADVERSE_FILTER_LABEL).filter(([k]) => tao || k !== 'to_review').map(([value, label]) => ({ value, label }))]} />
-            </Field>
+            {news && (
+              <Field label="Adverse media">
+                <Select value={f.adverse} onChange={e => set({ adverse: e.target.value as Filters['adverse'] })}
+                  options={[{ value: '', label: 'Any' }, ...Object.entries(ADVERSE_FILTER_LABEL).filter(([k]) => tao || k !== 'to_review').map(([value, label]) => ({ value, label }))]} />
+              </Field>
+            )}
             <label className="pf-check" title={signedIn ? undefined : 'Sign in as a user to follow companies'}>
               <input type="checkbox" checked={f.following} disabled={!signedIn && !f.following} onChange={e => set({ following: e.target.checked })} />
               Only companies I follow
