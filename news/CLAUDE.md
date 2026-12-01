@@ -82,10 +82,33 @@ article page, date_status) → context terms → Claude check (check.py) → wri
   check_unavailable, no_credentials, other. `message` is unchanged and still scrubbed. A source raises
   `SourceError(message, status, code)`; `Run._clean` writes "other" for anything without a listed code.
 - GDELT's plain-text notice ("Please limit requests to one every N seconds", HTTP 200) is a 429: `gdelt.rate_notice`
-  recognises that sentence only. One retry after RETRY_WAIT, three requests in a row skip GDELT for the run with one
-  rate_limited error. Any other plain-text reply is an ordinary error and resets the count.
+  recognises that sentence only. Any other plain-text reply is an ordinary error. What happens after a 429 or the
+  notice is pacing (wave G, below); the wave F rule "retry once, skip GDELT after three in a row" is gone.
 - page_unreadable is a note, not a failure: at most one per company and run, only when the story is stored without a
   confirmed date, and a run whose only errors are page_unreadable ends `ok`.
 - One run at a time on a host: `store.claim_run` claims a queued run only while no other run is `running`, so a
   second worker never fetches beside the first (the request limiters are per process). The run stays queued and the
   next pass takes it.
+
+## Wave G — GDELT pacing (replaces the wave F retry rule)
+
+Current design: `news/README.md`, "GDELT pacing" (`sources/gdelt.py`, `sources/net.py: Pacer`). In short: one GDELT
+request at a time in the whole process with a gap between them (`NEWS_GDELT_MIN_GAP`, default 6 s); a 429 or the rate
+notice doubles the gap up to `NEWS_GDELT_MAX_GAP` (default 12 s) and the same request is asked again; a time budget
+per run (`NEWS_GDELT_COMPANY_BUDGET` per company, at most `NEWS_GDELT_RUN_BUDGET`). When the next wait would pass the
+budget, GDELT is asked nothing more in that run and the run lists one `rate_limited` error for each company GDELT did
+not finish; those companies keep their first-search window.
+
+## Wave H — news is off by default (2026-12-01)
+
+Decision (Matt): news and adverse media are hidden in this version; the free sources find too little. The code stays.
+Server switch: env `FEATURE_NEWS` ("1", "true", "yes", any case; anything else or unset is off), read by the API and by
+this worker (`main.feature_news`, from the process environment on every pass and every queue message, never cached).
+
+- Off: the process stays up and idle (one log line at start). No scheduled run whatever `company_feeds.enabled` says.
+  Every queued run (manual, one company, recheck) is claimed and finished `failed` with one error, source `worker`,
+  code `other`, message `main.NEWS_OFF`. A Test connection message records `NEWS_OFF` without calling the provider.
+  No news item, adverse item or notification is written. Stale `running` rows are still recovered.
+- On: exactly as before.
+- Tests run with the switch on (`tests/conftest.py: news_on`, autouse). A test of the off state sets or deletes
+  `FEATURE_NEWS` with `monkeypatch`; the switch is not part of the `env` dict a test passes to `Worker`.
