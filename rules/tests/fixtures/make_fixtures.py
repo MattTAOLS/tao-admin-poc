@@ -1,4 +1,5 @@
-"""Regenerate the per-rule fixtures from the real deal objects in docs/dashboard-json.
+"""Regenerate the per-rule fixtures from the real deal objects in docs/dashboard-json (R24: from a real extraction's
+deal object under extractions/, see TLFC_LEASES_EXTRACTED).
 
     python rules/tests/fixtures/make_fixtures.py
 
@@ -20,8 +21,14 @@ META = {"upload_id": "00000000-0000-4000-8000-000000000000", "pass": 1, "templat
         "extracted_at": "2026-10-28T00:00:00Z", "engine": {"text_layer": "pdfplumber", "model": "claude"}}
 MONEDA, STRIDE, XPEDITE, FINLOC = (f"{s}.dashboard.json" for s in ("f-pil-2-0-moneda-capital-corp", "f-pil-2-0-stride-capital", "f-pil-2-0-xpedite-leasing", "move-trust-finloc-2000-inc"))
 TLFC_LP, MERIDIAN = (f"{s}.dashboard.json" for s in ("move-trust-tlfc-lp-leases", "move-trust-meridian-onecap-lp"))
+# A real extraction's deal object, kept beside the fixtures: the docs/dashboard-json references predate the income
+# parts (interest_collections, prepayment_penalties, other_interest), which R24 reads. This is `extract()` of
+# TLFC_Leases-202607-SETTREP.pdf (template move-trust-settrep-v1, layout move-trust-settrep-guarantor-v1), its `deal`
+# as written, one report, no history chaining. A source with a "/" in it is a path from the repo root.
+TLFC_LEASES_EXTRACTED = "rules/tests/fixtures/extractions/move-trust-tlfc-leases-2026-07.deal.json"
 
-def load_deal(name): return json.loads((ROOT / "docs/dashboard-json" / name).read_text(encoding="utf-8"))
+def source_path(name): return name if "/" in name else f"docs/dashboard-json/{name}"
+def load_deal(name): return json.loads((ROOT / source_path(name)).read_text(encoding="utf-8"))
 def seed(name): return json.loads((ROOT / "seed" / name).read_text(encoding="utf-8"))
 
 def master_for(slug):
@@ -95,6 +102,10 @@ SPECS = {
                                        "value": {"bbox": [427.41, 582.84, 485.7, 592.84], "read_back": "15,792,784.34", "verified": False,
                                                  "verify_note": "box reads '15,792,784.34', stored value is 15019971.52"},
                                        "why": "the closing balance's link lands on the opening-balance cell (column b, not column k)"}),
+    # R24 reads the income parts and the provenance of `interest` (SOURCES below). TLFC Leases counts all three parts
+    # (the printed effective-yield formula is (E+F+H)/A*12): 54,780.62 + 0 + 208.91 = 54,989.53.
+    "R24": (TLFC_LEASES_EXTRACTED, lambda d: {}, {"template_id": "move-trust-settrep-v1", "layout": "move-trust-settrep-guarantor-v1", "page_count": 22},
+            {"target": "deal", "path": "/tranche_balance/other_interest", "value": None, "why": "page 2 column h (other interest, 208.91) not read; interest still carries it"}),
 }
 
 # rule -> the `sources` its fixtures run with. Real provenance: these four entries are what the extraction of the
@@ -112,6 +123,18 @@ SOURCES = {
                                         "read_back": None, "verified": True, "verify_note": None},
         "/watch_buffer_pct": {"page": None, "bbox": None, "raw_text": "template: derived.watch_buffer_pct", "confidence": 1.0, "pass": 1, "kind": "template",
                               "read_back": None, "verified": None, "verify_note": "template value"},
+    },
+    # The eight income entries of the same extraction as TLFC_LEASES_EXTRACTED, copied as they are. The row's
+    # interest is derived from the one pointer /tranche_balance/interest.
+    "R24": {
+        '/tranche_balance/interest': {'page': 2, 'bbox': [313.2, 428.66, 328.56, 432.13], 'raw_text': 'derived: income counted by the printed effective-yield formula (E+F+H)/A*12: interest + penalties + other_interest from [54,780.62, -, 208.91]', 'confidence': 1.0, 'pass': 1, 'kind': 'derived', 'derived_from': ['/tranche_balance/interest_collections', '/tranche_balance/prepayment_penalties', '/tranche_balance/other_interest'], 'read_back': None, 'verified': True, 'verify_note': None},
+        "/tranche_balance/interest_collections": {"page": 2, "bbox": [313.2, 428.66, 328.56, 432.13], "raw_text": "54,780.62", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "54,780.62", "verified": True, "verify_note": None, "column_header": "of Tranche Balance e Interest Collections"},
+        "/tranche_balance/prepayment_penalties": {"page": 2, "bbox": [347.04, 428.66, 348.2, 432.13], "raw_text": "-", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "-", "verified": True, "verify_note": None, "column_header": "Settlement Report Corp. as Servicer Collection Period July Balance f Interest Prepayment Collections Penalties"},
+        "/tranche_balance/other_interest": {"page": 2, "bbox": [387.0, 428.66, 397.56, 432.13], "raw_text": "208.91", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "208.91", "verified": True, "verify_note": None, "column_header": "g h Other Recoveries Interest"},
+        '/period_history/0/interest': {'page': 2, 'bbox': [313.2, 428.66, 328.56, 432.13], 'raw_text': 'derived: income counted by the printed effective-yield formula (E+F+H)/A*12: interest + penalties + other_interest (the value at /tranche_balance/interest)', 'confidence': 1.0, 'pass': 1, 'kind': 'derived', 'derived_from': ['/tranche_balance/interest'], 'read_back': None, 'verified': True, 'verify_note': None},
+        "/period_history/0/interest_collections": {"page": 2, "bbox": [313.2, 428.66, 328.56, 432.13], "raw_text": "54,780.62", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "54,780.62", "verified": True, "verify_note": None, "column_header": "of Tranche Balance e Interest Collections"},
+        "/period_history/0/prepayment_penalties": {"page": 2, "bbox": [347.04, 428.66, 348.2, 432.13], "raw_text": "-", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "-", "verified": True, "verify_note": None, "column_header": "Settlement Report Corp. as Servicer Collection Period July Balance f Interest Prepayment Collections Penalties"},
+        "/period_history/0/other_interest": {"page": 2, "bbox": [387.0, 428.66, 397.56, 432.13], "raw_text": "208.91", "confidence": 1.0, "pass": 1, "kind": "read", "read_back": "208.91", "verified": True, "verify_note": None, "column_header": "g h Other Recoveries Interest"},
     },
 }
 
@@ -187,7 +210,7 @@ def build(name, case):
             sources[change["path"]].update(copy.deepcopy(change["value"])); continue
         target = {"deal": deal, "context": context, "meta": meta}[change["target"]]
         set_ptr(target, change["path"], copy.deepcopy(change["value"]))
-    return {"rule_id": rule_id, "name": name, "case": case, "source": f"docs/dashboard-json/{src}", "changes": changes,
+    return {"rule_id": rule_id, "name": name, "case": case, "source": source_path(src), "changes": changes,
             "meta": meta, "context": context, "deal": deal, **({"sources": sources} if sources else {})}
 
 def context_of(fx):
