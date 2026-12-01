@@ -20,13 +20,14 @@ const show = (d: Deal) => {
 }
 const field = (root: HTMLElement, path: string) => root.querySelector<HTMLElement>(`[data-field="${path}"]`)
 const shown = (root: HTMLElement, path: string) => parseNum(field(root, path)!.textContent!, 'money')
-const BALANCE = ['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Charge-off', 'Closing tranche balance', 'Contracts']
+// Charge-off sits between Losses and Closing only when a row holds a non-zero value.
+const balanceHeads = (d: Deal) => ['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', ...(d.period_history.some(r => typeof r.charge_off === 'number' && r.charge_off !== 0) ? ['Charge-off'] : []), 'Closing', 'Contracts']
 
 describe('Balance history income group', () => {
   it('no row split: the group is the single column Interest', () => {
     const d = apiDeal(SPLIT_DEAL)
     const { table, heads, group, container } = show(d)
-    expect(heads.slice(0, -1).map(h => h!.toLowerCase())).toEqual(BALANCE.map(h => h.toLowerCase()))
+    expect(heads.slice(0, -1)).toEqual(balanceHeads(d))
     expect(heads.at(-1)).toBe('Interest')
     expect(group.textContent).toBe(INCOME_GROUP)
     expect(group.colSpan).toBe(1)
@@ -83,9 +84,60 @@ describe('Balance history income group', () => {
 
   it('the income group starts at a separator, on the header and on every row; numbers are right-aligned', () => {
     const { table } = show(apiSplitDeal([2, 3]))
-    expect(table.querySelectorAll('thead .pf-income-first')).toHaveLength(2)
-    expect(table.querySelectorAll('tbody .pf-income-first')).toHaveLength(4)
+    expect(table.querySelectorAll('thead .ds-table__groupedge')).toHaveLength(2)
+    expect(table.querySelectorAll('tbody .ds-table__groupedge')).toHaveLength(4)
     table.querySelectorAll('tbody td:not(:first-child)').forEach(td => expect(td.className).toContain('ds-num'))
+  })
+
+  it('the table is the shared DataTable: one spanning group header over the income columns, sticky head, compact', () => {
+    const { table, group, container } = show(apiSplitDeal([2, 3]))
+    expect(table.className).toContain('ds-table--grouped')
+    expect(table.className).toContain('ds-table--compact')
+    expect(table.querySelector('thead')!.className).toContain('ds-table__head--sticky')
+    expect(table.querySelectorAll('thead tr')).toHaveLength(2)
+    expect(table.querySelectorAll('thead th[scope="colgroup"]')).toHaveLength(1)
+    expect(group.className).toContain('ds-table__group')
+    expect(group.getAttribute('scope')).toBe('colgroup')
+    // Every income column header points at the group header; no balance column does.
+    const cols = [...table.querySelectorAll('thead tr:last-child th')]
+    expect(cols.slice(-3).map(th => th.getAttribute('headers'))).toEqual([group.id, group.id, group.id])
+    cols.slice(0, -3).forEach(th => expect(th.getAttribute('headers')).toBeNull())
+    // The hand-built markup is gone.
+    expect(container.querySelector('.pf-grouphead, .pf-income-first')).toBeNull()
+  })
+
+  it('the region is named Balance history, once', () => {
+    const { container } = show(apiSplitDeal([2, 3]))
+    expect(within(container).getAllByRole('region', { name: /Balance history/ })).toHaveLength(1)
+    expect(within(container).getByRole('region', { name: 'Balance history' }).querySelector('table')).not.toBeNull()
+  })
+
+  it('Charge-off: hidden when no row has a non-zero value (zero and null included), shown when one has', () => {
+    const base = apiSplitDeal([0, 1, 2, 3])
+    const withCO = (v: (number | null)[]): Deal => ({ ...base, period_history: base.period_history.map((r, i) => ({ ...r, charge_off: v[i] })) })
+    const zero = show(withCO([0, 0, null, 0]))
+    expect(zero.heads).not.toContain('Charge-off')
+    expect(zero.table.querySelector('[data-field$=".charge_off"]')).toBeNull()
+    expect(zero.heads.slice(0, 7)).toEqual(['Period', 'Opening', 'Principal', 'Prepayments', 'Losses', 'Closing', 'Contracts'])
+    const one = show(withCO([0, 0, 1500, 0]))
+    expect(one.heads.slice(4, 7)).toEqual(['Losses', 'Charge-off', 'Closing'])
+    expect(shown(one.table, 'period_history.2.charge_off')).toBe(1500)
+    expect(shown(one.table, 'period_history.0.charge_off')).toBe(0)
+  })
+
+  it('data-field attributes are as before: one per number, indexed by the position in period_history', () => {
+    const d = apiSplitDeal([2, 3])
+    const { table } = show(d)
+    const keys = (i: number) => ['opening_balance', 'principal', 'principal_prepayments', 'losses', 'closing_balance', 'closing_contracts',
+      ...(i >= 2 ? ['interest_collections', 'prepayment_penalties'] : ['interest'])]
+    const expected = d.period_history.flatMap((_, i) => keys(i).map(k => `period_history.${i}.${k}`))
+    const got = [...table.querySelectorAll('[data-field]')].map(e => e.getAttribute('data-field')!).filter(f => !f.endsWith('.charge_off'))
+    expect([...got].sort()).toEqual([...expected].sort())
+    table.querySelectorAll('[data-field]').forEach(e => expect(e.className).toContain('pf-num'))
+    expect(field(table, 'period_history.3.closing_contracts')!.getAttribute('data-kind')).toBe('count')
+    expect(field(table, 'period_history.3.closing_balance')!.getAttribute('data-kind')).toBe('money')
+    // Newest first: the first body row is the last record.
+    expect(table.querySelector('tbody tr [data-field]')!.getAttribute('data-field')).toBe(`period_history.${d.period_history.length - 1}.opening_balance`)
   })
 
   it('the fixture is the real object: the parts sum to the published interest, which is unchanged', () => {

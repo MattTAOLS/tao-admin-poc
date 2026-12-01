@@ -61,7 +61,7 @@ describe('deal page without labels, or with default names only, is unchanged', (
   }
   it('default names keep the page wording where it says more than the default', () => {
     const { history, terms } = show({ ...apiDeal(SPLIT_DEAL), labels: effective(null) })
-    expect(history).toContain('Closing tranche balance')
+    expect(history).toContain('Closing')
     expect(history).toContain('Prepayments')
     expect(terms).toContain('Opening tranche balance')
     expect(terms).toContain('Closing tranche balance')
@@ -80,12 +80,15 @@ describe('layout names', () => {
     expect(terms).toContain('NBV adjustment (−)')
     expect(terms).not.toContain('Charge-off')
     // Everything else keeps the page wording, and the number under the renamed row is the same field.
-    expect(history).toContain('Closing tranche balance')
+    expect(history).toContain('Closing')
     expect(container.querySelector('[data-field="tranche_balance.charge_off"]')).not.toBeNull()
   })
   it('a layout without a name for a key leaves the page wording', () => {
-    const d = { ...apiDeal(SPLIT_DEAL), labels: effective('some-other-layout') }
+    // Meridian OneCap again: its charge-off values are not zero, so the column is on the page.
+    const d = { ...apiDeal('move-trust-meridian-onecap-lp'), labels: effective('some-other-layout') }
     expect(show(d).history).toContain('Charge-off')
+    // Dynamic Capital carries the line as zero in every month: no column to name.
+    expect(show({ ...apiDeal(SPLIT_DEAL), labels: effective('some-other-layout') }).history).not.toContain('Charge-off')
   })
 })
 
@@ -106,7 +109,7 @@ describe("a deal's own labels", () => {
     const d = { ...base, labels: effective('move-trust-settrep-standard-v1', own) }
     const { history, terms, container } = show(d)
     expect(history).toContain('Closing pool balance')
-    expect(history).not.toContain('Closing tranche balance')
+    expect(history).not.toContain('Closing')
     expect(history).toContain('Finance income')
     expect(history).not.toContain('Interest collections')
     expect(terms).toContain('Early payouts')
