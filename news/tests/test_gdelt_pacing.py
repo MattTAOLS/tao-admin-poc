@@ -116,13 +116,13 @@ def test_one_pacer_for_the_whole_process_and_the_gap_is_set_by_the_environment(m
 
 def test_settings_from_the_environment_with_safe_defaults():
     d = gdelt.Gdelt(env={})
-    assert (d.min_gap, d.max_gap, d.company_budget, d.run_budget) == (6, 60, 180, 1800)
+    assert (d.min_gap, d.max_gap, d.company_budget, d.run_budget) == (6, 12, 450, 4500)
     g = gdelt.Gdelt(env={"NEWS_GDELT_MIN_GAP": "7.5", "NEWS_GDELT_MAX_GAP": "90", "NEWS_GDELT_COMPANY_BUDGET": "60",
                          "NEWS_GDELT_RUN_BUDGET": "300"})
     assert (g.min_gap, g.max_gap, g.company_budget, g.run_budget) == (7.5, 90, 60, 300)
     bad = gdelt.Gdelt(env={"NEWS_GDELT_MIN_GAP": "0", "NEWS_GDELT_MAX_GAP": "soon", "NEWS_GDELT_RUN_BUDGET": "-1"})
     assert bad.min_gap == 5                                         # never faster than GDELT asks
-    assert (bad.max_gap, bad.run_budget) == (60, 1800)
+    assert (bad.max_gap, bad.run_budget) == (12, 4500)
     assert gdelt.Gdelt(env={"NEWS_GDELT_MIN_GAP": "120"}).max_gap == 120      # the cap is never under the gap
 
 
@@ -144,7 +144,7 @@ def test_slow_down_then_an_answer_gives_the_items_and_no_error(monkeypatch, slow
 def test_the_gap_widens_after_every_429_up_to_the_cap(monkeypatch):
     t = Time()
     script(monkeypatch, t, [429] * 6 + [OK])
-    g = source(t)
+    g = source(t, NEWS_GDELT_MAX_GAP=60)
     assert g.fetch('"x"', NOW) == []
     assert t.gaps() == [12, 24, 48, 60, 60, 60]
     assert max(t.slept) <= gdelt.BEAT_STEP                          # long waits are slept in pieces
@@ -153,7 +153,7 @@ def test_the_gap_widens_after_every_429_up_to_the_cap(monkeypatch):
 def test_the_wide_gap_carries_to_the_next_query_until_gdelt_answers(monkeypatch):
     t = Time()
     script(monkeypatch, t, [429, 429, 503, 429, OK, OK])
-    g = source(t)
+    g = source(t, NEWS_GDELT_MAX_GAP=60)
     with pytest.raises(net.SourceError) as e:                       # 503: an ordinary error, not asked again
         g.fetch('"x"', NOW)
     assert e.value.code == "source_down" and len(t.asked) == 3
@@ -165,7 +165,7 @@ def test_the_wide_gap_carries_to_the_next_query_until_gdelt_answers(monkeypatch)
 def test_retry_after_is_honoured_when_it_asks_for_longer(monkeypatch):
     t = Time()
     script(monkeypatch, t, [(429, {"Retry-After": "90"}), (429, {"Retry-After": "1"}), OK])
-    g = source(t)
+    g = source(t, NEWS_GDELT_MAX_GAP=60)
     g.fetch('"x"', NOW)
     assert t.gaps() == [90, 24]                                     # 90 as asked; then our own wider gap, not 1 s
 
@@ -194,7 +194,7 @@ def test_a_long_wait_keeps_the_heartbeat(monkeypatch):
 def test_the_budget_ends_the_asking_and_the_source_is_skipped(monkeypatch):
     t = Time(took=10)
     script(monkeypatch, t, [], then=429)
-    g = source(t, NEWS_GDELT_COMPANY_BUDGET=100)
+    g = source(t, NEWS_GDELT_COMPANY_BUDGET=100, NEWS_GDELT_MAX_GAP=60)
     g.begin(companies=1)
     with pytest.raises(net.SourceSkipped) as e:
         g.fetch('"x"', NOW)
@@ -209,13 +209,13 @@ def test_the_budget_ends_the_asking_and_the_source_is_skipped(monkeypatch):
 def test_the_budget_is_per_company_up_to_the_run_budget():
     g = gdelt.Gdelt(env={})
     g.begin(companies=1)
-    assert g.budget == 180
+    assert g.budget == 450
     g.begin(companies=4)
-    assert g.budget == 720
-    g.begin(companies=25)
     assert g.budget == 1800
+    g.begin(companies=25)
+    assert g.budget == 4500
     g = gdelt.Gdelt(env={})
-    assert g.budget == 1800                                         # never without one
+    assert g.budget == 4500                                         # never without one
 
 
 def test_a_retry_after_longer_than_the_budget_ends_it_without_waiting(monkeypatch):
@@ -228,7 +228,7 @@ def test_a_retry_after_longer_than_the_budget_ends_it_without_waiting(monkeypatc
 
 
 def test_run_now_for_one_company_starts_from_the_small_gap(monkeypatch):
-    # A full run ended rate-limited with a 60 s gap. The run for one company that follows is a new source on the same
+    # A full run ended rate-limited with its widest gap. The run for one company that follows is a new source on the same
     # pacer: it waits the 6 s every request waits and no more, and its budget is one company's.
     t = Time()
     script(monkeypatch, t, [], then=429)
@@ -237,13 +237,13 @@ def test_run_now_for_one_company_starts_from_the_small_gap(monkeypatch):
     full.begin(companies=10)
     with pytest.raises(net.SourceSkipped):
         full.fetch('"x"', NOW)
-    assert full.gap == 60
+    assert full.gap == full.max_gap == 12
     script(monkeypatch, t, [OK])
     last = t.asked[-1]
     one = source(t, pacer)
     one.begin(companies=1)
     assert one.fetch('"x"', NOW) == []
-    assert t.asked[-1] - last == 6 and one.budget == 180
+    assert t.asked[-1] - last == 6 and one.budget == 450
 
 
 # --- through a run -----------------------------------------------------------------------------------------------
@@ -284,7 +284,7 @@ def test_budget_exhaustion_is_rate_limited_for_the_companies_not_searched_only(e
     t = Time(took=11)
     run, g = _run(eng, monkeypatch, t, [OK] * 8, then=429, NEWS_GDELT_COMPANY_BUDGET=60)
     slugs = sorted(c["slug"] for c in _companies(eng))
-    assert g.budget == 600 and g.spent <= 600 and g.skipped
+    assert g.budget == 600 and g.spent <= 600 + t.took and g.skipped
     assert [e["company_slug"] for e in run["errors"]] == slugs[2:]   # one each, in order; none for the two searched
     assert {(e["source"], e["code"], e["message"]) for e in run["errors"]} == {
         ("gdelt", "rate_limited", gdelt.SKIP_MESSAGE)}
@@ -298,11 +298,11 @@ def test_a_run_always_ends_within_its_budget_when_gdelt_never_answers(eng, monke
     run, g = _run(eng, monkeypatch, t, [], then=429)
     assert run["status"] == "failed" and len(run["errors"]) == 10
     assert {e["code"] for e in run["errors"]} == {"rate_limited"}
-    assert t.t <= gdelt.RUN_BUDGET and len(t.asked) < 40
+    assert t.t <= gdelt.RUN_BUDGET + t.took                         # at most the one request already sent
 
 
 def test_a_run_for_one_company_has_one_companys_budget(eng, monkeypatch):
     t = Time(took=11)
     run, g = _run(eng, monkeypatch, t, [], then=429, only="stride-capital")
-    assert g.budget == gdelt.COMPANY_BUDGET and t.t <= gdelt.COMPANY_BUDGET
+    assert g.budget == gdelt.COMPANY_BUDGET and t.t <= gdelt.COMPANY_BUDGET + t.took
     assert [(e["company_slug"], e["code"]) for e in run["errors"]] == [("stride-capital", "rate_limited")]

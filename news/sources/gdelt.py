@@ -7,8 +7,10 @@ GDELT's only stated limit is the sentence it answers with: "Please limit request
 "slow down" in two ways: HTTP 429, or HTTP 200 with that plain-text sentence. Both are the same thing here
 (rate_notice, SourceError.rate_limited).
 
-Pacing (wave G). Measured on 2026-12-01, GDELT answered 429 to most requests even 20 to 40 seconds apart, so the
-limit it applies is not the one it states and one retry is not enough. So:
+Pacing (wave G). Measured on 2026-12-01 from one office network, GDELT answered 429 to about four requests in five
+whatever the gap: 5 answers to 35 requests with gaps widening to 60 s (30 minutes), 6 answers to 29 requests at a
+steady 6 s (9 minutes). Each refusal took 10 to 15 s to arrive. A longer wait bought nothing, so the gap stays near
+what GDELT asks for and the run keeps asking, inside a time budget sized for about 100 s per answered query. So:
   one at a time   every GDELT request in the process goes through one Pacer (_PACER): never two at once.
   gap             at least MIN_GAP seconds after the previous answer ended (NEWS_GDELT_MIN_GAP).
   slow down       a 429 or the notice widens the gap (doubled, up to MAX_GAP, NEWS_GDELT_MAX_GAP) and the same
@@ -34,9 +36,9 @@ from .net import LOOKBACK_DAYS, Pacer, SourceError, SourceSkipped, get
 
 BASE = "https://api.gdeltproject.org/api/v2/doc/doc"
 MIN_GAP = 6.0               # GDELT asks for one every 5 seconds; one more for the clocks
-MAX_GAP = 60.0
-COMPANY_BUDGET = 180.0
-RUN_BUDGET = 1800.0
+MAX_GAP = 12.0              # measured: refusals were as frequent at 60 s as at 6 s, so a wide gap only loses time
+COMPANY_BUDGET = 450.0      # 4 queries a company, about 100 s for each answer at the measured refusal rate
+RUN_BUDGET = 4500.0         # ten companies; a run with more shares this
 BEAT_STEP = 15.0            # a long wait is slept in pieces, with a heartbeat before each
 MAX_DAYS = 90
 MAX_RECORDS = 250

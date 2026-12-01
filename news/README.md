@@ -143,7 +143,7 @@ list of stats properties, which allows other keys). Saved after every company, f
 | Source | Request | Dates |
 | --- | --- | --- |
 | `google_news` | `https://news.google.com/rss/search?q=<q>&hl=en-CA&gl=CA&ceid=CA:en` (French: `hl=fr-CA&gl=CA&ceid=CA:fr`); 2 s between requests | pubDate: source_date |
-| `gdelt` | `https://api.gdeltproject.org/api/v2/doc/doc?query=<q> sourcelang:<english/french>&mode=artlist&format=json&maxrecords=250&timespan=<n>d`; 10 s between requests; a 429 waits 20 s and retries once; after 3 requests in a row end in 429, GDELT is skipped for the run | seendate: source_date |
+| `gdelt` | `https://api.gdeltproject.org/api/v2/doc/doc?query=<q> sourcelang:<english/french>&mode=artlist&format=json&maxrecords=250&timespan=<n>d`; paced, see "GDELT pacing" below | seendate: source_date |
 | `event_registry` | `POST https://eventregistry.org/api/v1/article/getArticles`, `apiKey` in the body, phrase search in title and body, `lang` ["eng", "fra"], 100 per page; adverse queries use the `$query` language | date+time: confirmed; dateTimePub: source_date |
 | `newscatcher` | `GET https://v3-api.newscatcherapi.com/api/search`, header `x-api-token`, `q` boolean phrase, `lang=en,fr`, `from_`/`to_`, 100 per page, `sort_by=date`; 1.1 s between requests (free plan: 1 per second) | published_date: confirmed; parse_date: source_date |
 | `brave_news`, `brave_web` | `GET https://api.search.brave.com/res/v1/news/search` (count 50) and `/res/v1/web/search` (count 20), header `X-Subscription-Token`, `search_lang`, `country=CA`, `freshness` (`pw` or a date range), `extra_snippets=true`; config `news` and `web` (both default on, as the API shows them) | page_age: source_date |
@@ -155,6 +155,29 @@ run; the secret field is `api_key` for Event Registry, NewsCatcher and Brave. A 
 left out with one run error. No secret is logged, stored or put in an error message (`credentials.scrub`).
 
 HTTP is `urllib` with a timeout, the User-Agent `tao-admin-poc news worker`, and no cookies or personal data.
+
+**GDELT pacing** (wave G, `sources/gdelt.py`, `sources/net.py: Pacer`). GDELT's only stated limit is the sentence it
+answers with, "Please limit requests to one every 5 seconds" (HTTP 429, or HTTP 200 with that text; no `Retry-After`
+seen). In practice it refuses most requests that keep to it: measured on 2026-12-01 from one office network, about
+four requests in five were refused whatever the gap (5 answers to 35 requests with gaps widening to 60 s; 6 answers
+to 29 requests at a steady 6 s), and each refusal took 10 to 15 s to arrive. A longer wait bought nothing, so the
+worker stays near the stated limit and keeps asking inside a time budget:
+
+- One GDELT request at a time in the whole worker process, each at least `NEWS_GDELT_MIN_GAP` seconds (default 6,
+  never under 5) after the previous answer ended.
+- A 429 or the notice doubles the gap, up to `NEWS_GDELT_MAX_GAP` (default 12), and the same request is asked again.
+  A `Retry-After` header is honoured when it asks for longer. An answer brings the gap back to the minimum. Nothing is
+  recorded for a request that is answered in the end.
+- Budget: the time one run may spend on GDELT, waiting and asking, is `NEWS_GDELT_COMPANY_BUDGET` seconds (default 450)
+  for each company in the run, at most `NEWS_GDELT_RUN_BUDGET` (default 4500). It is shared across the run. When the
+  next wait would pass it, GDELT is asked nothing more in this run, and the run lists one `rate_limited` error for each
+  company GDELT did not finish (none for the companies it did). Those companies keep their first-search window.
+- Run now on one company is a new run: one company's budget, and it starts from the minimum gap whatever the run
+  before it ended on.
+- Waits longer than 15 seconds are slept in pieces with a heartbeat before each, so a waiting run never looks dead.
+- At the measured refusal rate an answered query costs about 100 seconds, so GDELT's 40 queries for ten companies
+  take about an hour or more; the default budget is 75 minutes. A day when GDELT answers everything takes about 10
+  minutes. A timeout or another failure is one error for that query and is not asked again.
 
 **Links from the web** (`sources/net.py`, audit M10 and M11). Article URLs and Google link resolution fetch addresses
 this code did not choose, so they run under two limits the provider API calls do not need:

@@ -72,7 +72,7 @@ def quick(clock=None):
 
     def sleep(s):
         t[0] += s
-    return gdelt.Gdelt(pacer=net.Pacer(lambda: t[0]), sleep=sleep, clock=lambda: t[0], env={})
+    return gdelt.Gdelt(pacer=net.Pacer(lambda: t[0]), sleep=sleep, clock=lambda: t[0], env={"NEWS_GDELT_RUN_BUDGET": "600"})
 
 
 def test_a_notice_with_http_200_is_asked_again_and_is_no_error(monkeypatch):
@@ -99,7 +99,7 @@ def test_v09_notices_past_the_budget_skip_gdelt_and_name_only_the_companies_not_
     calls = scripted_urlopen(monkeypatch, [b"{}"] * 4 + [NOTICE] * 200)
     g = quick()
     r = run(on, [g])
-    assert 4 < len(calls) < 60 and g.skipped and g.spent <= g.budget == gdelt.RUN_BUDGET
+    assert 4 < len(calls) < 100 and g.skipped and g.spent <= g.budget == 600
     assert len(r["errors"]) == 9 and {e["code"] for e in r["errors"]} == {"rate_limited"}
     assert {e["message"] for e in r["errors"]} == {gdelt.SKIP_MESSAGE}
     slugs = [e["company_slug"] for e in r["errors"]]
@@ -112,9 +112,9 @@ def test_notices_from_the_first_request_on_end_the_run_failed_at_the_budget(on, 
     calls = scripted_urlopen(monkeypatch, [NOTICE] * 200)
     g = quick()
     r = run(on, [g])
-    assert len(calls) < 60 and r["status"] == "failed"                  # nothing at all was searched
+    assert len(calls) < 100 and r["status"] == "failed"                  # nothing at all was searched
     assert [e["code"] for e in r["errors"]] == ["rate_limited"] * 10    # one for each company
-    assert g.spent <= gdelt.RUN_BUDGET
+    assert g.spent <= 600
 
 
 # --- a test per code ----------------------------------------------------------------------------------------------
