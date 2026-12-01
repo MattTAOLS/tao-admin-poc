@@ -1037,9 +1037,9 @@ def put_deal_labels(deal_slug: str, body: DealLabelsIn, c: Caller = Depends(admi
     touches no value, and published deal objects are not rewritten (the names are added on read)."""
     admin_only(c)
     _deal_or_404(s, deal_slug)
-    bad = labels.problems(body.labels)
-    if bad:
-        raise err(422, "invalid", "; ".join(bad))
+    bad = labels.problem_items(body.labels)
+    if bad:                                              # code and message as before; errors[] names each failing key (contract Error)
+        raise HTTPException(422, {"code": "invalid", "message": "; ".join(f"{p['key']}: {p['message']}" for p in bad), "errors": bad})
     before, after = labels.apply(s, deal_slug, body.labels, c.label or c.role)
     if after:
         views.audit(s, c, "master_change", reason=body.reason,

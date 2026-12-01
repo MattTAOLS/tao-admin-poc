@@ -64,17 +64,23 @@ def deal_labels(s: Session, deal_slug: str) -> dict:
             "updated_at": views.iso(last.updated_at) if last else None, "updated_by": last.updated_by if last else None}
 
 
-def problems(changes: dict[str, str | None]) -> list[str]:
-    """Why a PUT body cannot be applied; empty when it can. Labels are compared after trimming."""
+def problem_items(changes: dict[str, str | None]) -> list[dict]:
+    """Why a PUT body cannot be applied, one {"key", "message"} per failing key in body order; empty when it can.
+    Labels are compared after trimming."""
     cat, out = catalogue(), []
     for key, label in changes.items():
         if key not in cat["keys"]:
-            out.append(f"{key}: not a key of contracts/labels.json")
+            out.append({"key": key, "message": "not a key of contracts/labels.json"})
         elif label is not None and not label.strip():
-            out.append(f"{key}: a label cannot be empty; send null to remove it")
+            out.append({"key": key, "message": "a label cannot be empty; send null to remove it"})
         elif label is not None and len(label.strip()) > cat["max_length"]:
-            out.append(f"{key}: longer than {cat['max_length']} characters")
+            out.append({"key": key, "message": f"longer than {cat['max_length']} characters"})
     return out
+
+
+def problems(changes: dict[str, str | None]) -> list[str]:
+    """The same as one line per failing key, "<key>: <why>"."""
+    return [f"{p['key']}: {p['message']}" for p in problem_items(changes)]
 
 
 def apply(s: Session, deal_slug: str, changes: dict[str, str | None], by: str) -> tuple[dict, dict]:
