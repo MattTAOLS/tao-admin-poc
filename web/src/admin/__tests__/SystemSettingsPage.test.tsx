@@ -11,6 +11,7 @@ import type { Deal } from '../data'
 
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api } from '@/shell/api'
+import { sessionStore } from '@/shell/session'
 import SystemSettingsPage from '../SystemSettingsPage'
 import RolesPage, { MATRIX } from '../RolesPage'
 import { SUGGESTED_DAYS, parseRules, prefillCalendar, settingDiff, type Setting } from '../settings'
@@ -42,7 +43,8 @@ function settingsApi(over: Record<string, unknown> = {}, settings = SETTINGS) {
 const puts = () => mockApi.mock.calls.filter(([, i]) => i?.method === 'PUT').map(([p, i]) => ({ path: p, body: JSON.parse(String(i!.body)) }))
 const saveBtn = () => screen.getAllByRole('button', { name: 'Save changes' })[0]
 
-beforeEach(() => { mockApi.mockReset() })
+// These tests describe the screens with news switched on (Me.features.news).
+beforeEach(() => { sessionStore.set({ features: { companies: true, news: true } }); mockApi.mockReset() })
 
 describe('settings helpers', () => {
   it('suggested days are the settlement days of the real August 2026 reports, one per deal', () => {

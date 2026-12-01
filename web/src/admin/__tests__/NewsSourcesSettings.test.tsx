@@ -11,6 +11,7 @@ import type { Deal } from '../data'
 
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api } from '@/shell/api'
+import { sessionStore } from '@/shell/session'
 import SystemSettingsPage from '../SystemSettingsPage'
 import type { NewsRun, Setting } from '../settings'
 import { buildUpdate, draftOf, sourceStatus, type NewsSource, type NewsSources } from '../newsSources'
@@ -87,7 +88,8 @@ const openEdit = async (label: string) => {
   return screen.findByRole('dialog', { name: `Edit ${label}` })
 }
 
-beforeEach(() => { mockApi.mockReset() })
+// These tests describe the screens with news switched on (Me.features.news).
+beforeEach(() => { sessionStore.set({ features: { companies: true, news: true } }); mockApi.mockReset() })
 afterEach(() => { vi.useRealTimers() })
 
 describe('news source helpers', () => {
