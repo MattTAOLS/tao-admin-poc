@@ -39,16 +39,45 @@ def lookback(first, archive=False):
     return dt.timedelta(days=FIRST_ARCHIVE_DAYS if archive else FIRST_LOOKBACK_DAYS)
 
 
-class SourceError(Exception):
-    """One request to a source failed; the run records it and goes on. `status` is the HTTP status, if any."""
+# What kind of problem a run error is (contract NewsRun.errors[].code, wave F). The screens print one plain sentence
+# per code and keep the raw message as detail.
+CODES = ("rate_limited", "source_down", "page_unreadable", "check_unavailable", "no_credentials", "other")
 
-    def __init__(self, message, status=None):
+
+class SourceError(Exception):
+    """One request to a source failed; the run records it and goes on. `status` is the HTTP status, if any. `code` is
+    one of CODES: the one given, else from the status (429 rate_limited, 5xx source_down), else "other"."""
+
+    def __init__(self, message, status=None, code=None):
         super().__init__(message)
         self.status = status
+        self._code = code
+
+    @property
+    def code(self):
+        if self._code in CODES:
+            return self._code
+        if self.status == 429:
+            return "rate_limited"
+        if self.status is not None and self.status >= 500:
+            return "source_down"
+        return "other"
+
+    @property
+    def rate_limited(self):
+        return self.code == "rate_limited"
+
+
+def code_of(exc):
+    """The code for anything a source raised: a SourceError's own, else "other"."""
+    return exc.code if isinstance(exc, SourceError) else "other"
 
 
 class SourceSkipped(SourceError):
     """The source gave up for the rest of this run (for example rate-limited); the run records it once."""
+
+    def __init__(self, message, status=None, code="rate_limited"):
+        super().__init__(message, status, code)
 
 
 class RateLimiter:
@@ -134,7 +163,8 @@ class PublicOnly:
             try:
                 addresses = [info[4][0] for info in self.resolve(host, port, type=socket.SOCK_STREAM)]
             except OSError as exc:
-                raise SourceError(f"the host could not be resolved ({type(exc).__name__})") from None
+                raise SourceError(f"the host could not be resolved ({type(exc).__name__})",
+                                  code="source_down") from None
         if not addresses or not all(_public(a) for a in addresses):
             raise Refused("the host is not a public internet address")
         self._checked.add(host)
@@ -205,7 +235,7 @@ def _read(resp, limit, end):
     chunks, size = [], 0
     while size < limit:
         if time.monotonic() >= end:
-            raise SourceError("the response took too long")
+            raise SourceError("the response took too long", code="source_down")
         chunk = resp.read1(min(65536, limit - size))
         if not chunk:
             break
@@ -239,7 +269,7 @@ def request(url, limiter=None, timeout=TIMEOUT, method="GET", headers=None, data
     worker.start()
     worker.join(deadline)
     if worker.is_alive():                         # the thread ends by itself at its next read (see _read)
-        raise SourceError(f"no complete response within {deadline:g} seconds")
+        raise SourceError(f"no complete response within {deadline:g} seconds", code="source_down")
     if "exc" in box:
         raise box["exc"]
     return box["out"]
@@ -268,8 +298,8 @@ def _fetch(url, timeout, method, headers, data, max_bytes, truncate, guard, end)
     except urllib.error.HTTPError as exc:
         detail = _error_text(exc)
         raise SourceError(f"HTTP {exc.code}" + (f": {detail}" if detail else ""), status=exc.code) from exc
-    except Exception as exc:                       # URLError, timeout
-        raise SourceError(f"{type(exc).__name__}: {exc}") from exc
+    except Exception as exc:                       # URLError, timeout: the source did not answer
+        raise SourceError(f"{type(exc).__name__}: {exc}", code="source_down") from exc
     if status >= 400:
         raise SourceError(f"HTTP {status}", status=status)
     if len(body) > max_bytes:

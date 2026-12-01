@@ -287,6 +287,16 @@ components:
         program_slug: { type: string }
         servicer: { type: string }
         template_id: { type: string, description: 'extraction mapping, e.g. fpil-2.0-settrep-v1' }
+    DealLabels:
+      type: object
+      required: [deal_slug, layout, labels, effective]
+      properties:
+        deal_slug: { type: string }
+        layout: { type: [string, 'null'], description: 'layout of the latest extraction for the deal; null when the deal has none' }
+        labels: { type: object, additionalProperties: { type: string }, description: "the deal's own labels only" }
+        effective: { type: object, additionalProperties: { type: string }, description: 'every catalogue key with the name to show' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'] }
     CovenantDefinition:
       type: object
       required: [deal_slug, legal_ref, description, kind, effective_from]
@@ -479,6 +489,7 @@ components:
         published_by: { type: string }
         version: { type: integer, description: 'the publication version shown (1 = original, 2+ = corrections)' }
         versions: { type: array, items: { $ref: '#/components/schemas/PublicationVersion' } }
+        labels: { type: object, additionalProperties: { type: string }, description: 'wave F: every key of contracts/labels.json with the name to show for this deal (the `effective` map of DealLabels). The same names TAO sees.' }
     RegenerateResult:
       type: object
       properties:
@@ -1066,7 +1077,7 @@ components:
         companies: { type: integer }
         items_added: { type: integer }
         adverse_added: { type: integer }
-        errors: { type: array, items: { type: object, required: [source, message], properties: { company_slug: { type: [string, 'null'] }, source: { type: string }, message: { type: string } } } }
+        errors: { type: array, items: { type: object, required: [source, message], properties: { company_slug: { type: [string, 'null'] }, source: { type: string }, message: { type: string }, code: { type: string, enum: [rate_limited, source_down, page_unreadable, check_unavailable, no_credentials, other], description: 'wave F: what kind of problem; absent on runs from before it. The UI prints one plain sentence per code and keeps message as detail.' } } } }
         stats:
           type: object
           description: 'Filled as the run goes; {} for runs from before wave E.'
@@ -1423,6 +1434,41 @@ paths:
       parameters: [ { $ref: '#/components/parameters/XRole' } ]
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Deal' } } } }
       responses: { '200': { description: OK } }
+  /master/deals/{deal_slug}/labels:
+    get:
+      summary: The names of a deal's table rows and columns (TAO)
+      description: |
+        Wave F, tester decision 1. Keys are the catalogue in `contracts/labels.json`. The name shown for a key is the
+        deal's own label, else the catalogue's name for the layout of the deal's latest extraction (`meta.layout`,
+        else `meta.template_id`), else the catalogue default. A label changes a name on screen and nothing else.
+      parameters: [ { $ref: '#/components/parameters/XRole' }, { name: deal_slug, in: path, required: true, schema: { type: string } } ]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealLabels' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      summary: Change a deal's labels (tao_admin)
+      description: |
+        `labels` holds only the keys to change: a string sets the deal's own label, null removes it (the name goes back
+        to the layout or default name). 422 for a key not in the catalogue, an empty or whitespace-only label, or one
+        longer than the catalogue's `max_length`. Writes one `master_change` audit entry with before/after for the
+        changed keys and the reason. Published deals show the new names straight away; nothing is re-extracted or
+        re-published.
+      parameters: [ { $ref: '#/components/parameters/XRole' }, { name: deal_slug, in: path, required: true, schema: { type: string } } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [labels, reason]
+              properties:
+                labels: { type: object, additionalProperties: { type: [string, 'null'] } }
+                reason: { type: string, minLength: 1 }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/DealLabels' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /master/covenants:
     get:
       summary: Covenant definitions, versioned by effective_from (TAO). Current rows only, unless include_history=true.

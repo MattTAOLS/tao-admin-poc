@@ -42,7 +42,7 @@ import urls
 from credentials import scrub
 from sources import google_links
 from sources.base import plausible
-from sources.net import SourceSkipped, lookback
+from sources.net import CODES, SourceSkipped, code_of, lookback
 
 log = logging.getLogger("news")
 EXCLUDED_NOTE = "Excluded by the news check: {reason}"
@@ -79,16 +79,20 @@ class Run:
         self.companies_n = 0
         self.started = now()
         self._check_errors = set()
+        self._page_errors = set()
         self._beat_at = None
 
     # --- bookkeeping ---------------------------------------------------------------------------------------------
 
     def _clean(self, e):
+        """One stored error: the message scrubbed and cut, and always a `code` from sources.net.CODES."""
+        code = e.get("code")
         return {"company_slug": e.get("company_slug"), "source": e.get("source"),
-                "message": scrub(str(e.get("message")), self.secrets)[:500]}
+                "message": scrub(str(e.get("message")), self.secrets)[:500],
+                "code": code if code in CODES else "other"}
 
-    def err(self, slug, source, message):
-        self.errors.append(self._clean({"company_slug": slug, "source": source, "message": message}))
+    def err(self, slug, source, message, code="other"):
+        self.errors.append(self._clean({"company_slug": slug, "source": source, "message": message, "code": code}))
 
     BEAT_EVERY = 20         # seconds of real time between heartbeat stamps, at most
 
@@ -112,7 +116,9 @@ class Run:
         self._beat_at = time.monotonic()
 
     def finish(self):
-        if not self.errors:
+        # An unread article page is a note on the run (the story is stored, its date not confirmed), not a failure of
+        # a company or a source: it is listed in errors with code page_unreadable and leaves the status alone.
+        if all(e.get("code") == "page_unreadable" for e in self.errors):
             status = "ok"
         elif self.successes or self.items_added:
             status = "partial"
@@ -140,7 +146,7 @@ class Run:
             msg = scrub(str(exc), self.secrets)
             if msg not in self._check_errors:
                 self._check_errors.add(msg)
-                self.err(None, "claude", msg)
+                self.err(None, "claude", msg, "check_unavailable")
             self.stats["pending"] += 1
             return None
         self.successes += 1
@@ -187,6 +193,7 @@ class Run:
             raise
         except Exception as exc:
             log.info("page not read (%s): %s", type(exc).__name__, target)
+            story["_page_failed"] = f"page not read ({type(exc).__name__}: {exc}): {target}"
             return
         date = self.confirmed(page.get("date"))
         if date is not None:
@@ -199,6 +206,13 @@ class Run:
         final = page.get("final_url")
         if final and urls.host(final) not in ("", "news.google.com") and urls.canonical(final) != urls.canonical(target):
             story["resolved_url"] = final
+
+    def page_note(self, slug, story, status):
+        """One page_unreadable error per company and run, and only when it mattered: the article page could not be
+        read and the story is stored without a confirmed date."""
+        if story.get("_page_failed") and status != "confirmed" and slug not in self._page_errors:
+            self._page_errors.add(slug)
+            self.err(slug, story.get("source") or "worker", story["_page_failed"], "page_unreadable")
 
     @staticmethod
     def date_status(story):
@@ -238,6 +252,7 @@ class Run:
             values["published_at"] = story.get("published_at")
             values["date_status"] = self.date_status(story)
             public_url = story.get("resolved_url") or row["url"]
+            self.page_note(row["company_slug"], story, values["date_status"])
             try:
                 with self.eng.begin() as conn:
                     if verdict is None:          # an unchecked row stays unchecked (shown as before); pending stays
@@ -309,9 +324,10 @@ class Run:
                     break
                 except Exception as exc:
                     complete = False
-                    self.err(slug, src.name, scrub(str(exc), list(getattr(src, "secrets", {}).values())))
+                    self.err(slug, src.name, scrub(str(exc), list(getattr(src, "secrets", {}).values())), code_of(exc))
                     if getattr(src, "skipped", False):
-                        self.err(None, src.name, getattr(src, "SKIP_MESSAGE", None) or "source skipped")
+                        self.err(None, src.name, getattr(src, "SKIP_MESSAGE", None) or "source skipped",
+                                 getattr(src, "SKIP_CODE", "other"))
                     continue
                 self.successes += 1
                 for it in items:
@@ -463,6 +479,7 @@ class Run:
             log.exception("news run %s: writing an item for %s failed", self.run_id, slug)
             self.err(slug, "worker", f"could not save items: {exc}")
             return False
+        self.page_note(slug, s, status)
         if row["check_status"] == "kept":
             if status == "confirmed":                   # dates confirmed: kept stories only, like the kept count
                 self.stats["date_confirmed"] += 1

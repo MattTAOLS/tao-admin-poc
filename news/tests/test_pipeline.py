@@ -349,7 +349,8 @@ def test_no_key_means_pending_and_one_error(on):
         r = store.get_run(c, rid)
     assert {i["check_status"] for i in items(on)} == {"pending"}
     assert r["errors"] == [{"company_slug": None, "source": "claude",
-                            "message": "ANTHROPIC_API_KEY is not set; stories wait as pending"}]
+                            "message": "ANTHROPIC_API_KEY is not set; stories wait as pending",
+                            "code": "check_unavailable"}]
 
 
 def test_check_mode_from_the_environment():

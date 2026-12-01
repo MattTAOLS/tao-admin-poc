@@ -63,7 +63,7 @@ describe('settings helpers', () => {
   it('reads the whole rule catalogue from contracts/rules.yaml', () => {
     const r = parseRules(rulesYaml)
     expect(r.version).toBe('1')
-    expect(r.rules.map(x => x.id)).toEqual(Array.from({ length: 22 }, (_, i) => `R${String(i + 1).padStart(2, '0')}`))
+    expect(r.rules.map(x => x.id)).toEqual(Array.from({ length: 23 }, (_, i) => `R${String(i + 1).padStart(2, '0')}`))
     expect(r.rules[0]).toMatchObject({ title: 'Required fields present', layer: 'structural', severity: 'block', phase: 1 })
     expect(r.rules.find(x => x.id === 'R05')!.tolerance).toBe('currency')
     expect(r.tolerances).toMatchObject({ currency: '1.00', count: '0', ratio: '0.005' })

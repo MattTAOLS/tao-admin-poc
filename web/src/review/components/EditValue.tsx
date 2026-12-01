@@ -99,12 +99,14 @@ export function EditValueDialog({ uploadId, title, ex, findings, target, state, 
   const current = state ? state.current.new_value : (extracted as number)
   const src = ex.sources?.[ptr]
   const bbox = src && Array.isArray(src.bbox) && src.bbox.length === 4 ? src.bbox : undefined
+  // Wave F: a template constant has no page; a computed value carries the page and box of its primary input.
+  const srcPage = typeof src?.page === 'number' ? src.page : null
   const next = parseValue(input, kind)
   const differs = next !== null && !sameNumber(next, current)
   const valueError = input.trim() && next === null ? 'Not a number in this format.' : input.trim() && next !== null && !differs ? 'Same as the current value.' : undefined
   const rules = rulesReading(findings, ptr)
   const canSave = differs && r.ok && !busy
-  const view = () => src && onOpen({ page: src.page, boxes: bbox ? [bbox] : [], tone: 'source', caption: target.label, raw: src.raw_text })
+  const view = () => src && srcPage != null && onOpen({ page: srcPage, boxes: bbox ? [bbox] : [], tone: 'source', caption: target.label, raw: src.raw_text })
 
   const submit = async () => {
     r.setTouched(true)
@@ -125,12 +127,14 @@ export function EditValueDialog({ uploadId, title, ex, findings, target, state, 
           <div>
             <dl className="rv-facts">
               <div><dt>Current value</dt><dd data-testid="edit-current">{fmt(current)}
-                <small>{state ? <>edited; extracted {fmt(state.original)}</> : src ? <>extracted from page {src.page}{typeof src.pass === 'number' ? `, pass ${src.pass}` : ''}</> : 'no page source'}</small></dd></div>
+                <small>{state ? <>edited; extracted {fmt(state.original)}</> : !src ? 'no page source' : src.kind === 'template' ? 'template value, no page'
+                  : src.kind === 'derived' ? <>computed{srcPage != null && <>; primary input on page {srcPage}</>}</>
+                  : <>extracted from page {srcPage}{typeof src.pass === 'number' ? `, pass ${src.pass}` : ''}</>}</small></dd></div>
             </dl>
             {src && <p className="rv-hint">Raw text on the page: <code>{src.raw_text}</code>{' '}
-              <button type="button" className="rv-srclink" onClick={view} aria-label={`Open page ${src.page} in the page viewer`}><span className="rv-srclink__chip">p. {src.page}</span></button></p>}
+              {srcPage != null && <button type="button" className="rv-srclink" onClick={view} aria-label={`Open page ${srcPage} in the page viewer`}><span className="rv-srclink__chip">p. {srcPage}</span></button>}</p>}
           </div>
-          {src && <PageCrop uploadId={uploadId} page={src.page} boxes={bbox ? [bbox] : []} focus={bbox} onZoom={view} />}
+          {src && srcPage != null && <PageCrop uploadId={uploadId} page={srcPage} boxes={bbox ? [bbox] : []} focus={bbox} onZoom={view} />}
         </div>
         <Field label="New value" required hint={KIND_HINT[kind]} error={valueError}>
           <Input numeric value={input} onChange={e => setInput(e.target.value)} autoComplete="off" />

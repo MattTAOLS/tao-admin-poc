@@ -99,6 +99,39 @@
           ],
           "minimum": 0,
           "maximum": 1
+        },
+        "source_links": {
+          "type": "object",
+          "description": "Read-back totals over sources, written by the extraction (rule R23 reads them).",
+          "required": [
+            "checked",
+            "verified",
+            "failed",
+            "not_verifiable",
+            "template"
+          ],
+          "properties": {
+            "checked": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "verified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "not_verifiable": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "template": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
         }
       }
     },
@@ -304,7 +337,8 @@
                 "type": "number"
               },
               "interest": {
-                "type": "number"
+                "type": "number",
+                "description": "Unchanged in wave F: the income figure each template has always stored (F-PIL 2.0 and the MOVE Trust servicer report: interest collections only; other MOVE Trust layouts: interest collections plus prepayment penalties, plus other interest only where the printed yield formula counts it; sources[.../interest].derived_from names the parts counted). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
               },
               "recoveries": {
                 "type": "number"
@@ -469,6 +503,27 @@
                   "null"
                 ],
                 "description": "signed tranche contract balance adjustment where the layout prints it (Meridian servicer report)"
+              },
+              "interest_collections": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the interest collections column as printed. A component of the income the report counts; not part of the balance roll-forward."
+              },
+              "prepayment_penalties": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the prepayment penalties column as printed (also printed as prepayment excess, or prepayment fees and penalties). Income; not part of the balance roll-forward."
+              },
+              "other_interest": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "wave F: the other interest column, on layouts that print one. Income; not part of the balance roll-forward."
               }
             },
             "additionalProperties": true
@@ -604,7 +659,8 @@
               "type": "number"
             },
             "interest": {
-              "type": "number"
+              "type": "number",
+              "description": "Unchanged in wave F: the income figure each template has always stored (F-PIL 2.0 and the MOVE Trust servicer report: interest collections only; other MOVE Trust layouts: interest collections plus prepayment penalties, plus other interest only where the printed yield formula counts it; sources[.../interest].derived_from names the parts counted). The components are interest_collections, prepayment_penalties and other_interest; rows published before wave F carry only this field."
             },
             "recoveries": {
               "type": "number"
@@ -696,6 +752,27 @@
                 "null"
               ],
               "description": "upward part of the signed portfolio / NBV adjustment, as a positive amount"
+            },
+            "interest_collections": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the interest collections column as printed. A component of the income the report counts; not part of the balance roll-forward."
+            },
+            "prepayment_penalties": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the prepayment penalties column as printed (also printed as prepayment excess, or prepayment fees and penalties). Income; not part of the balance roll-forward."
+            },
+            "other_interest": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "description": "wave F: the other interest column, on layouts that print one. Income; not part of the balance roll-forward."
             }
           },
           "additionalProperties": true,
@@ -1709,7 +1786,7 @@
     },
     "sources": {
       "type": "object",
-      "description": "JSON pointer into deal (e.g. /tranche_balance/closing_tranche_balance) -> provenance",
+      "description": "JSON pointer into deal (e.g. /tranche_balance/closing_tranche_balance) -> provenance. Keys under /_inputs/p<page>/<n> (wave F) are cells read from the page only as inputs to a derived value; they are not deal leaves.",
       "additionalProperties": {
         "type": "object",
         "required": [
@@ -1718,8 +1795,12 @@
         ],
         "properties": {
           "page": {
-            "type": "integer",
-            "minimum": 1
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "description": "null only for kind template (no page was read)"
           },
           "bbox": {
             "type": [
@@ -1751,8 +1832,53 @@
               1,
               2
             ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "read",
+              "derived",
+              "template"
+            ],
+            "description": "absent on extractions from before wave F (then raw_text starting 'derived:' or 'template:' tells)"
+          },
+          "derived_from": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "kind derived: keys of sources (JSON pointers into deal, or /_inputs/ keys) naming the inputs, the primary input (the cell a reviewer would check) first"
+          },
+          "verified": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Read-back result (rule R23). true: the text inside bbox on page parses to the stored value (derived: every input is verified and the formula recomputes). false: it does not. null: not verifiable (no text layer, no bbox, or kind template)."
+          },
+          "read_back": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "the text found inside bbox on page when it was read back; null when nothing could be read"
+          },
+          "column_header": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "table cells: the header text printed above the cell on the page, as read back (V-06)"
+          },
+          "verify_note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "why verified is false or null, one short phrase (e.g. 'page 6 is outside section tranche_balance', 'no text layer')"
           }
-        }
+        },
+        "description": "Provenance of one leaf. kind read: page + bbox of the cell. kind derived: computed from other leaves; page and bbox are those of its primary input (derived_from[0]). kind template: a constant from the extraction template; page null."
       }
     }
   }

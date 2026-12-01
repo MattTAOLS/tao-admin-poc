@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Optional
 
 from .mapper import F, Parsed
-from .provenance import Recorder
+from .provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from .status import status as _status      # one covenant-status function for every engine and rule R18
 from .text import norm
 
@@ -143,6 +143,10 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          ("principal_prepayments", "prepayments"), ("losses", "defaults"),
                          ("interest", "interest"), ("recoveries", "recoveries")]:
             rec.read(f"{tb}/{key}", ft.get(col))
+        # the income columns as printed (interest above is the interest collections column on this template)
+        for key, col in INCOME_COMPONENTS:
+            if col in ft:
+                rec.read(f"{tb}/{key}", ft[col])
         o, c = _v(ft.get("opening")), _v(ft.get("closing"))
         if o is not None and c is not None:
             rec.derived(f"{tb}/change_abs", c - o, "closing - opening", [ft["closing"], ft["opening"]])
@@ -272,6 +276,9 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          ("ineligible_buyback", "ineligible_buyback")):
             if col in ft:
                 rec.read(f"{ph}/{key}", ft[col])
+        for key, col in INCOME_COMPONENTS:
+            if col in ft:
+                rec.read(f"{ph}/{key}", ft[col])
         rec.read(f"{ph}/opening_amount", opening_amount)
         rec.read(f"{ph}/closing_amount", pr.get("closing_principal"))
         for k in ("by_currency", "activity_by_currency", "amount_by_currency"):
@@ -366,14 +373,14 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                     ptr = f"/{name}/{i}/{k}"
                     f = srcs.get(k)
                     if isinstance(f, F):
-                        rec.read(ptr, f)
+                        rec.read(ptr, f, measured=(k == "current_value"))
                     else:
-                        rec.derived(ptr, v, f"{k} per covenant rules ({tid})", srcs.get("_inputs", []))
+                        rec.derived(ptr, v, f"{k} per covenant rules ({tid})", covenant_inputs(k, srcs.get("_inputs", [])))
         counts = {"BREACH": 0, "WATCH": 0, "OK": 0, "AVAILABLE": 0}
         for c, _ in covs:
             if c["status"] in counts:       # a covenant with no status (value not read) is in none of the counts
                 counts[c["status"]] += 1
-        ins = [x for _, sr in covs for x in sr.get("_inputs", [])][:1]
+        ins = covenant_lines(covs)
         for k, v in counts.items():
             rec.derived(f"/covenant_summary/{k}", v, f"count of covenants with status {k}", ins)
         worst_status = "BREACH" if counts["BREACH"] else "WATCH" if counts["WATCH"] else "OK"

@@ -23,7 +23,8 @@ def load_paid(rows, env=os.environ):
         try:
             secrets = decrypt(r.get("secrets_enc"), key) if r.get("secrets_enc") else {}
         except CredentialError as exc:
-            errors.append({"company_slug": None, "source": r["provider"], "message": str(exc)})
+            errors.append({"company_slug": None, "source": r["provider"], "message": str(exc),
+                           "code": "no_credentials"})
             continue
         out.append({"provider": r["provider"], "config": dict(r.get("config") or {}), "secrets": secrets})
     return out, errors
@@ -43,13 +44,16 @@ def for_run(feed_sources, env=os.environ, paid=()):
         if name in KNOWN:
             out.append(KNOWN[name]())
         elif name not in paid_mod.PROVIDERS and name not in ("brave_news", "brave_web"):
-            errors.append({"company_slug": None, "source": str(name), "message": "unknown source in company_feeds"})
+            errors.append({"company_slug": None, "source": str(name), "message": "unknown source in company_feeds",
+                           "code": "other"})
     for p in paid:
         if p["provider"] in ("dow_jones", "lexisnexis"):
-            errors.append({"company_slug": None, "source": p["provider"], "message": paid_mod.NEEDS_DOCS})
+            errors.append({"company_slug": None, "source": p["provider"], "message": paid_mod.NEEDS_DOCS,
+                           "code": "no_credentials"})        # not set up here: no connector without the docs
             continue
         try:
             out += paid_mod.build(p["provider"], p["secrets"], p["config"])
         except Exception as exc:
-            errors.append({"company_slug": None, "source": p["provider"], "message": str(exc)[:300]})
+            errors.append({"company_slug": None, "source": p["provider"], "message": str(exc)[:300],
+                           "code": "other"})
     return out, errors

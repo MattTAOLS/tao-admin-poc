@@ -7,10 +7,11 @@ import { usePageHeader } from '@/shell/header'
 import { access, errorText, reviewApi } from './lib/api'
 import { useLoad } from './lib/useLoad'
 import { useMasterNames } from './lib/master'
+import { DealLabelsContext, useDealLabelNames, useDealLabels } from './lib/dealLabels'
 import { ruleTitle } from './lib/rules'
 import { findingBoxes, focusBox, getPointer } from './lib/provenance'
-import { formatDateTime, formatMessage, pct, text } from './lib/format'
-import type { AppUser, Correction, Finding, OverrideChoice, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult } from './lib/types'
+import { formatDateTime, formatMessage, pct, reviewerContext, text } from './lib/format'
+import type { AppUser, Correction, Extraction, Finding, LinkFailure, OverrideChoice, SourceLinks, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult } from './lib/types'
 import { PageCrop, PageViewer, type ViewerTarget } from './components/PageImage'
 import { ExtractedValues } from './components/ExtractedValues'
 import { CHOICES, NO_TARGET_REASON, OverrideDialog, PublishDialog, ReextractDialog, RejectDialog, SAVED_TOAST, SaveDialog, WriteEffect, draftLine } from './components/Dialogs'
@@ -21,7 +22,7 @@ import { Activity } from './components/Activity'
 import { FindingCountPills, OnHoldPill, QUEUE_PATH } from './QueuePage'
 import { EditProvider, EditValueDialog, RevertDialog, type EditMode, type EditTarget } from './components/EditValue'
 import { CorrectionDialog, CorrectionReview, CorrectionsCard, correctionPath } from './components/Corrections'
-import { editsByPointer, plural, reviewEdits, type EditState } from './lib/edits'
+import { editsByPointer, fmtFor, plural, reviewEdits, type EditState } from './lib/edits'
 import { CommentButton, CommentsProvider, ThreadPanel, type PanelTarget } from './components/Comments'
 import { peopleFromThreads } from './lib/comments'
 import './review.css'
@@ -49,6 +50,9 @@ function Review({ uploadId }: { uploadId: string }) {
   const extraction = useLoad(() => reviewApi.extraction(uploadId), [uploadId])
   const audit = useLoad(() => reviewApi.audit(uploadId), [uploadId], admin)
   const { dealName, programName } = useMasterNames()
+  // Tester decision 1: the deal's own row and column names. Undefined while loading or after a failure, and the
+  // built-in names show; the page never waits for this request and shows no error for it.
+  const labelNames = useDealLabelNames(upload.data?.deal_slug)
   const replacesId = upload.data?.replaces_upload_id ?? null
   const replaced = useLoad(() => (replacesId ? reviewApi.upload(replacesId) : Promise.resolve(undefined)), [replacesId])
   // Wave B. A missing route (the API before wave B) reads as "no edits" rather than breaking the page.
@@ -208,7 +212,7 @@ function Review({ uploadId }: { uploadId: string }) {
       const rule = f?.rule_id ?? a.rule_id
       return rule ? `${rule} ${ruleTitle(rule)}` : 'a finding'
     }
-    return a.pointer ? pointerLabel(ex?.deal, a.pointer) : 'a value'
+    return a.pointer ? pointerLabel(ex?.deal, a.pointer, labelNames) : 'a value'
   }
   const mentionUsers = (userList.data && userList.data.length > 0 ? userList.data : peopleFromThreads(threads.data)).filter(x => x.id !== me?.id)
   const openCrop = (f: Finding) => () => setViewer({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })
@@ -252,6 +256,7 @@ function Review({ uploadId }: { uploadId: string }) {
   const suggestedPages = [...new Set(list.filter(f => f.status === 'open' && f.source_page != null).map(f => f.source_page!))].sort((a, b) => a - b)
 
   return (
+    <DealLabelsContext.Provider value={labelNames}>
     <EditProvider value={editCtx}>
     <CommentsProvider value={commentsCtx}>
     <div className="rv-page">
@@ -282,6 +287,7 @@ function Review({ uploadId }: { uploadId: string }) {
           {editedValues > 0 && <div><dt>Edited values</dt><dd>{editedValues}<small>original kept</small></dd></div>}
           {u.reject_reason && <div><dt>Reject reason</dt><dd>{text(u.reject_reason)}</dd></div>}
         </dl>
+        <SourceLinksLine links={ex?.meta?.source_links} finding={list.find(f => f.rule_id === LINKS_RULE)} onGoTo={goToFinding} />
       </Card>
 
       <Card title="Findings" subtitle={findings.data ? `${list.filter(f => f.status === 'open').length} open · ${list.filter(f => f.status !== 'open').length} resolved` : undefined}>
@@ -298,10 +304,24 @@ function Review({ uploadId }: { uploadId: string }) {
           return (
             <section key={sev} className="rv-group" aria-label={`${sev} findings`}>
               <div className="rv-group__head"><SeverityPill severity={sev} count={group.length} size="sm" /><span className="rv-muted">{openN} open</span></div>
-              {group.map(f => (
-                <FindingCard key={f.id} finding={{ ...f, message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)} actions={cardActions(f)}
-                  crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, f.fields, f.source_page)} focus={focusBox(ex, f.fields, f.source_page, f.report_value)} onZoom={openCrop(f)} /> : undefined} />
-              ))}
+              {group.map(f => {
+                const boxes = findingBoxes(ex, f.fields, f.source_page)
+                // R23 lists its failures as a table (below the message), not as raw JSON in the context list.
+                const failures = f.rule_id === LINKS_RULE ? linkFailures(f) : null
+                // Internal context keys (page_from, pointer) are not listed on the card.
+                const shown = { ...f, context: reviewerContext(failures ? withoutFailures(f.context) : f.context) }
+                return (
+                  <FindingCard key={f.id} finding={{ ...shown, message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
+                    actions={failures && failures.length > 0
+                      ? <><LinkFailures ex={ex} failures={failures} total={ex?.meta?.source_links?.failed} onOpen={setViewer} />{cardActions(f)}</>
+                      : cardActions(f)}
+                    crop={f.source_page != null ? <>
+                      <PageCrop uploadId={uploadId} page={f.source_page} boxes={boxes} focus={focusBox(ex, f.fields, f.source_page, f.report_value)} onZoom={openCrop(f)} />
+                      {/* No field of the finding has a box on this page: say so, so the bare page does not read as "no value". */}
+                      {ex && boxes.length === 0 && <p className="rv-cropnote" data-testid="crop-note">{NOT_OUTLINED}</p>}
+                    </> : undefined} />
+                )
+              })}
             </section>
           )
         })}
@@ -327,18 +347,88 @@ function Review({ uploadId }: { uploadId: string }) {
       {admin && <>
         <OverrideDialog uploadId={uploadId} finding={override?.finding ?? null} ex={ex} initialChoice={override?.choice ?? 'use_ours'} onClose={() => setOverride(null)} onDone={onOverrideDone} />
         <RejectDialog upload={u} open={dialog === 'reject'} title={title} onClose={() => setDialog(null)} onDone={onDecision('rejected')} />
-        <PublishDialog upload={u} open={dialog === 'publish'} threadCount={threadN} title={title} partner={partnersLabel(u)} findings={list} ex={ex} edits={pending} reissue={reissue} replacedPublishedAt={replaced.data?.published_at} onClose={() => setDialog(null)} onDone={onDecision('published')} onSaved={onSaved} onGoTo={goToFinding} />
+        <PublishDialog upload={u} open={dialog === 'publish'} threadCount={threadN} title={title} dealName={dealName(u.deal_slug)} programName={programName(u.program_slug)} partner={partnersLabel(u)} findings={list} ex={ex} edits={pending} reissue={reissue} replacedPublishedAt={replaced.data?.published_at} onClose={() => setDialog(null)} onDone={onDecision('published')} onSaved={onSaved} onGoTo={goToFinding} />
         <SaveDialog upload={u} open={dialog === 'save'} onClose={() => setDialog(null)} onDone={onSaved} />
         <ReextractDialog upload={u} open={dialog === 'reextract'} suggested={suggestedPages} editedPages={editedPages} onClose={() => setDialog(null)} onDone={onDecision('reextract')} />
         {ex && <EditValueDialog uploadId={uploadId} title={title} ex={ex} findings={list} target={editing} state={editing ? states.get(editing.pointer) : undefined}
           onClose={() => setEditing(null)} onOpen={setViewer} onDone={onEditDone('edited')} />}
         {ex && <RevertDialog uploadId={uploadId} ex={ex} target={reverting?.target ?? null} state={reverting?.state} onClose={() => setReverting(null)} onDone={onEditDone('reverted')} />}
-        {mode === 'correct' && <CorrectionDialog upload={u} open={!!correcting} title={title} initialPointer={correcting?.pointer}
+        {mode === 'correct' && <CorrectionDialog upload={u} open={!!correcting} title={title} initialPointer={correcting?.pointer} names={{ deal: dealName(u.deal_slug), program: programName(u.program_slug) }}
           data={{ ex, findings: list, edits: edits.data ?? [], corrections: corrections.data ?? [] }} onClose={() => setCorrecting(null)} onDone={onCorrected} />}
       </>}
     </div>
     </CommentsProvider>
     </EditProvider>
+    </DealLabelsContext.Provider>
+  )
+}
+
+/** Rule R23 "Source links verified" (contracts/rules.yaml). */
+export const LINKS_RULE = 'R23'
+export const NOT_OUTLINED = 'Value is on this page, not outlined'
+const n = (v: number) => v.toLocaleString('en-US')
+
+/** One line from meta.source_links, as the extraction wrote it: "Source links: 480 of 480 verified", or the number
+ * that failed as a link to the R23 finding, plus the number that could not be checked. Nothing for an extraction
+ * from before wave F. Display only: no total is worked out here. */
+export function SourceLinksLine({ links, finding, onGoTo }: { links?: SourceLinks; finding?: Finding; onGoTo: (id: string) => void }) {
+  if (!links || typeof links.checked !== 'number') return null
+  const failed = links.failed > 0
+  const failedText = `${n(links.failed)} failed`
+  return (
+    <p className="rv-linksline" data-testid="source-links">
+      <StatusPill tone={failed ? 'warn' : 'ok'} size="sm">{failed ? 'Check links' : 'Verified'}</StatusPill>
+      <span>Source links: {n(links.verified)} of {n(links.checked)} verified{failed && <>, {finding
+        ? <button type="button" className="rv-linkbtn" onClick={() => onGoTo(finding.id)} aria-label={`${failedText}: go to finding ${LINKS_RULE}`}>{failedText}</button>
+        : failedText}</>}{links.not_verifiable > 0 && <>, {n(links.not_verifiable)} not verifiable</>}</span>
+    </p>
+  )
+}
+
+const isFailure = (x: unknown): x is LinkFailure => !!x && typeof x === 'object' && typeof (x as LinkFailure).pointer === 'string'
+/** context.failures of an R23 finding; null when the finding carries no such list. */
+export function linkFailures(f: Finding): LinkFailure[] | null {
+  const list = f.context?.failures
+  return Array.isArray(list) ? list.filter(isFailure) : null
+}
+function withoutFailures(ctx: Finding['context']) {
+  if (!ctx) return ctx
+  const { failures: _failures, ...rest } = ctx
+  return rest
+}
+
+/** The failing source links of an R23 finding: which value, the page the link names, the stored value, what the
+ * page read back, and the extraction's note. `total` is meta.source_links.failed (the rule lists the first few). */
+export function LinkFailures({ ex, failures, total, onOpen }: { ex?: Extraction; failures: LinkFailure[]; total?: number; onOpen: (t: ViewerTarget) => void }) {
+  const names = useDealLabels()
+  const stored = (x: LinkFailure) => (typeof x.stored_value === 'number' ? fmtFor(ex?.deal, x.pointer)(x.stored_value) : text(x.stored_value))
+  return (
+    <div className="rv-failures rv-scroll" data-testid="link-failures">
+      <table className="ds-table ds-table--compact" aria-label="Source links that failed">
+        <thead><tr><th scope="col">Value</th><th scope="col">Page</th><th scope="col" className="ds-num">Stored value</th><th scope="col" className="ds-num">Read back</th><th scope="col">Note</th></tr></thead>
+        <tbody>
+          {failures.map(x => {
+            const label = pointerLabel(ex?.deal, x.pointer, names)
+            const src = ex?.sources?.[x.pointer]
+            const box = src && src.page === x.page && Array.isArray(src.bbox) && src.bbox.length === 4 ? src.bbox : null
+            return (
+              <tr key={x.pointer}>
+                <td>{label}</td>
+                <td>{typeof x.page === 'number'
+                  ? <button type="button" className="rv-srclink" aria-label={`p. ${x.page}: ${label}, open the page the link names`}
+                      onClick={() => onOpen({ page: x.page as number, boxes: box ? [box] : [], tone: 'source', caption: `${label} · link not verified`, raw: src?.raw_text, outlined: 'where the link points' })}>
+                      <span className="rv-srclink__chip">p. {x.page}</span></button>
+                  : <span className="rv-muted">no page</span>}</td>
+                <td className="ds-num">{stored(x)}</td>
+                <td className="ds-num">{x.read_back == null || x.read_back === '' ? <span className="rv-muted">nothing read</span> : x.read_back}</td>
+                <td>{text(x.note)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {typeof total === 'number' && total > failures.length && <p className="rv-hint">Showing {n(failures.length)} of {n(total)} failed links.</p>}
+    </div>
   )
 }
 

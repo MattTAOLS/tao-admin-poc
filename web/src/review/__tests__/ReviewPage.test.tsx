@@ -41,6 +41,22 @@ const show = () => renderPage(<ReviewPage />, { path: PATH, route: '/admin/uploa
 const card = () => screen.getByRole('article', { name: /Tranche balance roll-forward/ })
 
 describe('Review report', () => {
+  it('a finding card does not list the internal context fields page_from and pointer', async () => {
+    // The recorded R05 finding with the two keys the rule engine adds since wave F (rules/engine.py writes
+    // context.page_from); every number is as recorded.
+    const state = fresh()
+    state.findings = [{ ...clone(R05), context: { ...clone(R05.context), page_from: 'majority', pointer: '/tranche_balance/closing' } }]
+    stack(state)
+    show()
+    const c = await screen.findByRole('article', { name: /Tranche balance roll-forward/ })
+    const terms = [...c.querySelectorAll('.ds-finding__ctx dt')].map(e => e.textContent)
+    expect(terms).toHaveLength(Object.keys(R05.context).length)
+    expect(terms.some(t => /page from|pointer/i.test(t ?? ''))).toBe(false)
+    expect(c.textContent).not.toMatch(/Page from|majority/i)
+    expect(within(c).getByText('Source page 2')).toBeTruthy()
+  })
+
+
   it('shows the header facts, the R05 block card with both values and its page crop', async () => {
     stack(fresh())
     show()
@@ -228,7 +244,7 @@ describe('Review report', () => {
     expect(closing.getAttribute('title')).toBe('15,019,971.52')
     // Carried months of the roll-forward table come from the July publication
     const trend = screen.getByRole('table', { name: 'Roll-forward by month' })
-    const rows = within(trend).getAllByRole('row')
+    const rows = within(trend).getAllByRole('row').slice(1)   // the first header row names the income column group
     expect(within(rows[1]).getByText('Aug 2026')).toBeTruthy()
     expect(within(rows[1]).getByRole('button', { name: /^p. 2: / })).toBeTruthy()
     expect(within(rows[2]).getByText('from published Jul 2026')).toBeTruthy()

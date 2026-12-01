@@ -135,3 +135,11 @@
 .tm-c { text-align: center; }
 .tm-cnt { font: 400 var(--fs-small) var(--data); color: var(--muted); }
 @media (max-width: 900px) { .tm-grid2 { grid-template-columns: 1fr; } }
+
+/* Income split (wave F): parts of "Interest collected" on the Balances card, and the income group of Balance history. */
+.pf-dl dt.pf-part { padding-left: 16px; }
+.pf-dl dt.pf-part::before { content: "as printed: "; }
+.pf-dl dd.pf-part { color: var(--muted); }
+.pf-ptable .pf-grouphead th { position: static; border-bottom: 0; padding-bottom: 0; }
+.pf-ptable .pf-income-first { border-left: 2px solid var(--border); }
+.pf-tablenote { margin: 0; padding: 8px 12px; font-size: var(--fs-small); color: var(--muted); }

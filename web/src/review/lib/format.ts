@@ -19,6 +19,16 @@ export function formatMessage(message: string | null | undefined) {
   return message.replace(ISO_DATETIME, m => formatDateTime(m))
 }
 
+/** Context keys the rule engine writes for the system, not for a reviewer: `page_from` records which step chose the
+ * finding's page (leaf, majority, section, hint, ...), `pointer` is a raw JSON pointer. A finding card does not list them. */
+export const INTERNAL_CONTEXT_KEYS: readonly string[] = ['page_from', 'pointer']
+
+/** A finding's context without the internal keys. The finding itself is not changed. */
+export function reviewerContext<T extends Record<string, unknown> | undefined>(ctx: T): T {
+  if (!ctx || !INTERNAL_CONTEXT_KEYS.some(k => k in ctx)) return ctx
+  return Object.fromEntries(Object.entries(ctx).filter(([k]) => !INTERNAL_CONTEXT_KEYS.includes(k))) as T
+}
+
 export const money =(v: unknown) => (typeof v === 'number' ? formatCurrency(v) : v == null ? '—' : String(v))
 /** Fractions as stored in the deal object: 0.0179 → 1.79%. */
 export const pct = (v: unknown) => (typeof v === 'number' ? formatPercent(v) : v == null ? '—' : String(v))

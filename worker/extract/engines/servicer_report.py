@@ -21,7 +21,7 @@ from typing import Optional
 from ..derive import _status, _trend, slugify
 from ..mapper import Doc, F, Parsed
 from ..parse import cells, is_advance_date, is_number, numeric_tail, row_cells
-from ..provenance import Recorder
+from ..provenance import INCOME_COMPONENTS, Recorder, covenant_inputs, covenant_lines
 from ..text import Line, Page, norm
 
 
@@ -356,6 +356,11 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
                          ("principal_prepayments", "prepayments"), ("losses", "deemed_defaults"),
                          ("charge_off", "charge_off"), ("interest", "interest"), ("recoveries", "recoveries")):
             rec.read(f"{tb}/{key}", tot.get(col))
+        # wave F: the income columns as printed (interest above is the interest collections column on this layout)
+        income = [(key, col) for key, col in INCOME_COMPONENTS
+                  if col in tpl["sections"]["tranche_balances"]["total_columns"]]
+        for key, col in income:
+            rec.read(f"{tb}/{key}", tot.get(col))
         o, c = _v(tot.get("opening")), _v(tot.get("closing"))
         if o is not None and c is not None:
             rec.derived(f"{tb}/change_abs", c - o, "closing - opening", [tot["closing"], tot["opening"]])
@@ -419,13 +424,15 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
     ph = "/period_history/0"
     if tot and ob and cp is not None:
         rec.derived(f"{ph}/period", period, "collection period (cover)", [cp])
-        rec.read(f"{ph}/collection_period", F(_collapse(cp.value), cp.page, cp.raw, cp.bbox))
+        rec.read(f"{ph}/collection_period", F(_collapse(cp.value), cp.page, cp.raw, cp.bbox), measured=True)
         for key, col in (("opening_balance", "opening"), ("closing_balance", "closing"), ("principal", "principal"),
                          ("principal_prepayments", "prepayments"), ("losses", "deemed_defaults"),
                          ("interest", "interest"), ("recoveries", "recoveries"),
                          # R05 roll-forward terms: charge_off = page 2 column f "Charge-Off Contracts" (positive,
                          # subtracted); balance_adjustment = "Tranche Contract Balance Adjustment" (signed, added)
                          ("charge_off", "charge_off"), ("balance_adjustment", "adjustment")):
+            rec.read(f"{ph}/{key}", tot.get(col))
+        for key, col in income:
             rec.read(f"{ph}/{key}", tot.get(col))
         rec.read(f"{ph}/opening_amount", ob.get("opening"))
         rec.read(f"{ph}/closing_amount", ob.get("closing"))
@@ -442,7 +449,7 @@ def build(p: Parsed, rec: Recorder, *, prior: dict | None = None, partial: bool 
         base = "/aging_history/0"
         t = ag["total"]
         rec.derived(f"{base}/period", period, "collection period (cover)", [cp])
-        rec.read(f"{base}/collection_period", F(_collapse(cp.value), cp.page, cp.raw, cp.bbox))
+        rec.read(f"{base}/collection_period", F(_collapse(cp.value), cp.page, cp.raw, cp.bbox), measured=True)
         rec.empty(f"{base}/tranche_rows")
         cols = tpl["sections"]["aging"]["columns"]
         for i, r in enumerate(ag["rows"]):
@@ -610,17 +617,17 @@ def _build_ratio_tests(p: Parsed, rec: Recorder, rt: dict, tpl: dict, prior: dic
                 ptr = f"/{name}/{i}/{k}"
                 f = srcs.get(k)
                 if isinstance(f, F) and f.value == v:
-                    rec.read(ptr, f)
+                    rec.read(ptr, f, measured=(k == "current_value"))
                 elif v is None:
                     rec.read(ptr, None)
                 else:
-                    rec.derived(ptr, v, f"{k} per covenant rules ({tpl['template_id']})", srcs.get("_inputs", []))
+                    rec.derived(ptr, v, f"{k} per covenant rules ({tpl['template_id']})", covenant_inputs(k, srcs.get("_inputs", [])))
 
     counts = {"BREACH": 0, "WATCH": 0, "OK": 0, "AVAILABLE": 0}
     for c, _ in covs:
         if c["status"] in counts:
             counts[c["status"]] += 1
-    ins = [f for _, s in covs for f in s.get("_inputs", [])][:1]
+    ins = covenant_lines(covs)
     for k, v in counts.items():
         rec.derived(f"/covenant_summary/{k}", v, f"count of covenants with status {k}", ins)
     rec.derived("/worst_status", "BREACH" if counts["BREACH"] else "WATCH" if counts["WATCH"] else "OK",

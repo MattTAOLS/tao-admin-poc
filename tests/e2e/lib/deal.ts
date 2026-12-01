@@ -50,6 +50,9 @@ export function resolvePair(pub: any, ref: any, path: string): { p: unknown; r: 
 const DISPLAY_TOL: Record<string, number> = { money: 0.5001, 'signed-money': 0.5001, pct: 0.0000501, count: 0, 'signed-count': 0, ratio: 0.005001 }
 /** Acceptance: every metric within $1 / 0.01 pp (build plan); counts exact. */
 const REF_TOL: Record<string, number> = { money: 1, 'signed-money': 1, pct: 0.0001, count: 0, 'signed-count': 0, ratio: 0.01 }
+/** Wave F: the parts of `interest` (contracts/extraction.schema.json). The shared dashboards carry `interest` only, so
+ * these are checked against the published object, not against the reference. */
+const NOT_IN_REFERENCE = /(^|\.)(interest_collections|prepayment_penalties|other_interest)$/
 
 export async function readDealFields(page: Page): Promise<{ field: string; kind: string; text: string }[]> {
   return page.locator('[data-field]').evaluateAll(els => els.map(e => ({
@@ -64,7 +67,7 @@ export function compareFields(shown: { field: string; kind: string; text: string
     const tolD = DISPLAY_TOL[s.kind] ?? 0.5001
     const tolR = REF_TOL[s.kind] ?? 1
     const displayOk = v === null ? (p === null || p === undefined) : typeof p === 'number' && Math.abs(v - p) <= tolD
-    const referenceOk = note ? false : (p === null || p === undefined) ? (r === null || r === undefined)
+    const referenceOk = NOT_IN_REFERENCE.test(s.field) ? true : note ? false : (p === null || p === undefined) ? (r === null || r === undefined)
       : typeof p === 'number' && typeof r === 'number' && Math.abs(p - r) <= tolR
     return { field: s.field, kind: s.kind, shown: s.text, shownValue: v, published: p, reference: r, displayOk, referenceOk, note }
   })

@@ -30,7 +30,8 @@
     "adjustment_increase": 0.0,
     "balance_adjustment": 1000.0,
     "computed": 217523568.49,
-    "closing": 217522568.5
+    "closing": 217522568.5,
+    "page_from": "section"
   },
   "resolution": null,
   "targets": [

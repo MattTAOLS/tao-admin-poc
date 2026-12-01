@@ -18,7 +18,8 @@
   "unit": "currency",
   "source_page": 4,
   "context": {
-    "limit_name": "Warehouse facility limit"
+    "limit_name": "Warehouse facility limit",
+    "page_from": "hint"
   },
   "resolution": null
 }

@@ -30,7 +30,7 @@
 .rv-allclear { display: flex; align-items: center; gap: 8px; color: var(--text); }
 
 /* ---- Page crop ---- */
-.rv-crop { position: relative; display: block; width: 100%; height: 170px; overflow: hidden; border-radius: 8px; border: 1px solid var(--border-card);
+.rv-crop { position: relative; display: block; width: 100%; height: 260px; overflow: hidden; border-radius: 8px; border: 1px solid var(--border-card);
   background: var(--card); padding: 0; cursor: zoom-in; transition: box-shadow var(--t-control) var(--ease), border-color var(--t-control) var(--ease); }
 .rv-crop:hover { border-color: var(--lav-2); }
 .rv-crop__inner { position: absolute; left: 50%; top: 50%; }
@@ -41,13 +41,16 @@
 /* A crisp 2 px line drawn outside the cell, no fill, so the number underneath keeps full contrast. */
 .rv-mark { position: absolute; box-sizing: border-box; outline: 2px solid var(--bad); outline-offset: 1px; border-radius: 2px; pointer-events: none; }
 .rv-mark--source { outline-color: var(--purple); }
-.rv-cropstate { height: 170px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted);
+.rv-cropstate { height: 260px; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted);
   font-size: var(--fs-small); text-align: center; padding: 8px; }
 
 /* ---- Page viewer (zoom dialog) ---- */
 .rv-viewer__bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .rv-viewer__bar .rv-muted { margin-left: auto; font-size: var(--fs-small); }
-.rv-viewer__scroll { max-height: 70vh; overflow: auto; border: 1px solid var(--border-card); border-radius: 8px; background: var(--cream); }
+/* The viewer fills the xl dialog's body; the page box takes all the height the toolbar and the raw-text line leave. */
+.rv-viewer { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.rv-viewer__newtab { color: var(--purple); font: 600 12px var(--font); }
+.rv-viewer__scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border: 1px solid var(--border-card); border-radius: 8px; background: var(--cream); }
 .rv-viewer__page { position: relative; margin: 0 auto; }
 .rv-viewer__page img { display: block; width: 100%; height: auto; }
 .rv-viewer__page .rv-viewer__layer { position: absolute; inset: 0; height: 100%; }
@@ -75,6 +78,16 @@
   font-feature-settings: var(--tabular); transition: background var(--t-control) var(--ease); }
 .rv-srclink:hover .rv-srclink__chip { background: var(--lav-2); }
 .rv-carried { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+/* Wave F: "computed" / "template value" beside the page chip, and the read-back status of a link. */
+.rv-src--note { gap: 6px; align-items: center; }
+.rv-src .rv-linkstate { margin-right: 4px; }
+.rv-cropnote { margin: 0; color: var(--text); font-size: var(--fs-small); }
+.rv-linksline { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border-table); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
+  font-family: var(--data); font-size: var(--fs-table); font-feature-settings: var(--tabular); color: var(--text); }
+.rv-failures { flex-basis: 100%; min-width: 0; }
+.rv-failures td { white-space: normal; }
+.rv-tplbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.rv-tplbar a { color: var(--purple); font-weight: 600; }
 .rv-desc { max-width: 360px; white-space: normal; }
 
 /* ---- Activity ---- */
@@ -139,6 +152,20 @@
 .rv-ev__btn:hover { background: var(--lav); }
 .rv-ev__btn:focus-visible { box-shadow: var(--focus); outline: none; }
 @media (hover: none) { .rv-ev__btn { opacity: 1; } }
+/* T-05: in a table the control sits before the number, so every number ends flush right under its right-aligned
+   header whether or not the row shows Edit. */
+.ds-table td .rv-ev > .rv-ev__ctl { order: -1; }
+/* One line per cell: a wrapped Edit control puts the numbers of one row at different heights. An edited cell may wrap. */
+.ds-table td .rv-ev:not(.rv-ev--edited) { flex-wrap: nowrap; white-space: nowrap; }
+.rv-tablenote { margin-top: 6px; }
+/* Tester decision 2: a part of the row above it (Interest and its parts), and the Roll-forward income column group. */
+.rv-kv__row--part .rv-kv__label { padding-left: 14px; }
+.rv-kv__of { color: var(--muted); }
+.rv-grouped .rv-colgroup th, .rv-grouped .rv-colgroup td { position: static; padding-bottom: 2px; border-bottom: 0; }
+.rv-grouped .rv-colgroup__name { text-align: center; color: var(--indigo); }
+.rv-grouped .rv-colgroup__edge { border-left: 2px solid var(--border); }
+/* W5: the published report's Extracted values inside Correct a value. */
+.rv-pickpanel { max-height: 52vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--r-control); }
 .rv-ev__marker { position: relative; display: inline-flex; border-radius: var(--r-chip); }
 .rv-ev__marker:focus-visible { box-shadow: var(--focus); outline: none; }
 .rv-ev__tip { position: absolute; right: 0; top: calc(100% + 4px); z-index: 5; width: max-content; max-width: 280px; white-space: normal; text-align: left;

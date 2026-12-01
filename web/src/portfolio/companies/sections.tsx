@@ -367,7 +367,8 @@ export function NewsSection({ items, screened, taoView, showExcluded, onShowExcl
   /** TAO roles outside "View as partner": check results and the Show excluded toggle. */
   taoView: boolean; showExcluded: boolean; onShowExcluded: (v: boolean) => void
   /** TAO Admin only: Run now, a news search for this company alone. Absent for everyone else. */
-  run?: { busy: boolean; tone: 'ok' | 'bad' | null; message: string | null; onRun: () => void }
+  /** Run now (TAO Admin). `problems`: one plain sentence per kind of problem and source; `details`: the raw messages. */
+  run?: { busy: boolean; tone: 'ok' | 'bad' | null; message: string | null; problems?: string[]; details?: string[]; onRun: () => void }
 }) {
   const [only, setOnly] = useState<'all' | 'negative'>('all')
   const all = Array.isArray(items) ? (taoView ? items : items.filter(partnerVisible)) : []
@@ -402,7 +403,20 @@ export function NewsSection({ items, screened, taoView, showExcluded, onShowExcl
         </div>
       }>
       {run?.message && (
-        <p className={run.tone === 'bad' ? 'co-err' : 'co-hint'} role={run.tone === 'bad' ? 'alert' : 'status'} data-testid="news-run-status">{run.message}</p>
+        <div className="co-run">
+          <p className={run.tone === 'bad' ? 'co-err' : 'co-hint'} role={run.tone === 'bad' ? 'alert' : 'status'} data-testid="news-run-status">{run.message}</p>
+          {!!run.problems?.length && (
+            <ul className="co-run__problems" aria-label="Problems in this search" data-testid="news-run-problems">
+              {run.problems.map(p => <li key={p}>{p}</li>)}
+            </ul>
+          )}
+          {!!run.details?.length && (
+            <details className="co-run__details" data-testid="news-run-details">
+              <summary>Details</summary>
+              <ul>{run.details.map(d => <li key={d}>{d}</li>)}</ul>
+            </details>
+          )}
+        </div>
       )}
       {items === null ? <p className="pf-muted">Loading news…</p>
         : items === 'error' ? <p className="co-err" role="alert">The news could not be loaded.</p>

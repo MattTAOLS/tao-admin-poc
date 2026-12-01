@@ -3,8 +3,8 @@
 import { api, apiBlob, API_BASE, roleHeaders } from '@/shell/api'
 import { loadRole, type Role } from '@/shell/roles'
 import type {
-  AppUser, AuditEntry, Comment, Correction, CorrectionDetail, CorrectionRequest, CorrectionStatus, Deal, Extraction, Finding, Me, OverrideChoice, Program,
-  HoldRequest, NotifyChoices, Recipients, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult,
+  AppUser, AuditEntry, Comment, Correction, CorrectionDetail, CorrectionRequest, CorrectionStatus, Deal, DealLabels, Extraction, Finding, Me, OverrideChoice, Program,
+  HoldRequest, NotifyChoices, Recipients, Setting, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult,
 } from './types'
 
 const json = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) })
@@ -36,6 +36,8 @@ export const reviewApi = {
   reextract: (id: string, pages: number[]) => api<Upload>(`/uploads/${id}/reextract`, json({ pages })),
   deals: () => api<Deal[]>('/master/deals'),
   programs: () => api<Program[]>('/master/programs'),
+  /** Wave F: the names of the deal's rows and columns (Extracted values). */
+  dealLabels: (dealSlug: string) => api<DealLabels>(`/master/deals/${encodeURIComponent(dealSlug)}/labels`),
   audit: (uploadId: string) => api<AuditEntry[]>(`/audit?upload_id=${encodeURIComponent(uploadId)}`),
   // Wave B: value edits while in review, and corrections after publish (contracts/openapi.yaml).
   edits: (id: string) => api<ValueEdit[]>(`/uploads/${id}/edits`),
@@ -64,6 +66,8 @@ export const reviewApi = {
   reopenThread: (threadId: string) => api<Thread>(`/threads/${threadId}/reopen`, { method: 'POST' }),
   taoUsers: () => api<AppUser[]>('/users?partner_slug=tao&status=active'),
   recipients: (id: string) => api<Recipients>(`/uploads/${id}/recipients`),
+  /** Wave F: read for publish_note_templates only (the Note to partners templates). */
+  settings: () => api<Setting[]>('/settings'),
   regenerate: (programSlug?: string) =>
     api<{ queued?: boolean; programs?: string[]; publications?: number } | undefined>('/published/regenerate', json(programSlug ? { program_slug: programSlug } : {})),
 }

@@ -1871,3 +1871,178 @@ From QA's rough edges (`docs/requests.md`, step 14):
 How to run: `cd web && npx tsc --noEmit -p . && npx vitest run src/review src/admin`.
 For QA: the e2e spec needs "Save and close" after "Save for later" in the pop-up, and the queue note no longer
 ends in "…”" for long notes (the cell holds the full text).
+
+## Lead: wave F, tester feedback wave 1, merged on `integration/wave-f` (2026-11-27)
+
+Source: `docs/feedback/tao-admin-poc-tester-feedback_Brief_v2.md` (workstreams W1, W3, W4, W6, W7). Not on `main`.
+
+### Extraction + Rules: source links proved (W1)
+Built: `worker/extract/verify.py` reads every source link back from the page (V-01), holds read values to their
+section's pages (V-02), settles derived values through their inputs (V-03), records the header above each cell
+(V-06, data only) and writes `meta.source_links`. Sources carry kind / derived_from / verified / read_back /
+verify_note; template constants have page null; cells read only as inputs are sources under `/_inputs/`.
+Rules: R23 (`checks.source_links_verified`); `engine.locate_source_page` picks the page of the field holding the
+report value and writes `context.page_from`; the F-PIL page hint is null on other templates; a restatement finding
+names its cell in `context.pointer`.
+Before: 820 failed, 13,892 not verifiable, 2,622 constants on page 1, over 48 PDFs. After: 0 / 0 / 0; deal
+objects unchanged.
+Run: `EXTRACT_SAMPLES_DIR=<samples> [EXTRACT_ALL=1] python -m pytest -q worker/extract/tests/test_source_links.py`;
+`cd rules && python -m pytest -q` (V-05 over samples needs the same env).
+Stubbed: recompute is wired for copies and the TLFC tranche differential only (sums, differences and ratios verify
+through their inputs); `column_header` is recorded, not judged.
+Open: `test_m5_move_trust_printed_change[TLFC_LP-202607]` fails on the base too (the page prints +156).
+
+### UI-Review + Design: source links, viewer, note template (W1 UI, W3, W4)
+Built: Dialog size `xl`; row links count read cells only; a derived value says "computed" and opens its primary
+input; "Link not verified" on a failed link; review header line with source-link totals; R23 card lists failures;
+"Value is on this page, not outlined" under a crop with no box; viewer near full window with "Open page in new tab",
+crop 260 px; "Use template" in the Publish and Correct dialogs (replaces typed text, never prefilled).
+Stubbed: no re-issue template key, so a re-issue offers both templates. Not seen in a browser yet.
+
+### News + UI-Partner: run errors (W6)
+Built: GDELT's plain-text rate notice is treated as a 429; every run error has a `code`; one run at a time across
+workers (`store.claim_run`); the company page prints one sentence per problem with raw messages under Details.
+Stubbed: the limiter is per process; 401/403 from paid sources are coded `other`.
+
+### UI-Admin: upload standing and run errors (W6, W7)
+Built: Upload report shows the last report for the picked deal and suggests the next period (from
+`GET /uploads?deal_slug=`, monthly cadence assumed, sorted in the UI); News runs print one sentence per coded error.
+
+### Lead seams
+`contracts/extraction.schema.json` names the `/_inputs/` source keys. R23 `context.failures[]` rows are
+`{pointer, page, stored_value, read_back, note}`; the review table reads `stored_value`.
+
+Checks on the merge: contracts 42 pass; rules 252; API 533 passed, 9 skipped; worker/validate 40; news 292; web 856
+passed, 17 skipped, tsc clean; extraction with EXTRACT_ALL=1 566 passed, 1 failed (the TLFC LP test named above). Not done: V-10 (e2e for the
+reported cases), demo screenshots, a run against the real API in a browser. Wave 2 (W2, W5) waits on decisions 1 to 3.
+
+## Lead: wave F part 2, merged on `integration/wave-f` (2026-11-27)
+
+Source: `docs/feedback/tao-admin-poc-tester-feedback_Brief_v3.md` section 6 (wave 2 items 1 and 3, and the rough
+edges from the first browser run). Not on `main`.
+
+### UI-Review: extracted values read like the SetRep (W2), correct on the page (W5)
+T-05: no value renders under another key's header (test over the real Finloc, Moneda and Dynamic objects). The
+label was the fault: three MOVE Trust layouts print one signed adjustment column, which the extraction splits into
+`charge_off` and `adjustment_increase`. Those two columns are now named per layout (`lib/labels.ts`,
+`LAYOUT_LABELS`, keyed by `meta.layout`): "Adjustment to portfolio (−)/(+)", "NBV adjustment (−)/(+)", "NPV
+adjustment" on F-PIL. The names come from the engine code and template comments; only the Finloc header
+("Adjustment to ...", pages 2 to 5) was checked against a PDF.
+Built: an optional Roll-forward column shows only when some month is non-zero, with "Not shown, no values in any
+month: ..." under the table; Contracts shows counts only and says "Opening equals the prior month's closing" when
+it does; Prior closing balance moved to Balances; Utilization removed from the covenant table; every table label
+in `lib/labels.ts`. Reports library > Correct a value is an `xl` dialog showing the published report with
+Correct… on each number, the search filters it, the request is unchanged. Finding cards no longer list
+`context.page_from` or `context.pointer`.
+Stubbed or open: a hidden zero column has no Edit control in review; e2e step 10b not re-run.
+
+### UI-Admin
+News runs list folds repeated errors ("... (3 times)", "5 problems (7 errors)"). Upload report shows "Newest period
+uploaded" by collection period and skips months that already have a live upload when suggesting the period.
+
+### Lead seams
+`review.css`: a value cell in a table stays on one line (the Edit control wrapped and put one row's numbers at
+different heights; tables scroll sideways a little more at 1440 px as a result).
+
+Checks on the merge: web 876 passed, 17 skipped, tsc clean (before the one-line CSS seam). Seen in a browser on
+the real stack: Finloc July review page, the Correct a value dialog on Dynamic June (a value picked, nothing
+sent), Upload report for Dynamic, the News runs list.
+
+## Lead: wave F, income columns (tester decision 2), merged on `integration/wave-f` (2026-11-30)
+
+Decision: show Interest and Prepayment penalties separately from the balance columns, to partners too.
+Contract: `tranche_balance` and each `period_history` row may carry `interest_collections`,
+`prepayment_penalties`, `other_interest`. `interest` is unchanged.
+
+What `interest` holds, per layout (Extraction, all 48 samples): F-PIL 2.0 and the Meridian servicer report:
+interest collections only. Standard MOVE Trust (Dynamic, Essex, Vault, TPine): collections plus the prepayment
+column ("Prepayment Excess" on Dynamic, "Prepayment Fees and Penalties" on TPine). Multicurrency (Finloc) and
+guarantor (TLFC LP, TLFC Loans): collections plus penalties; other interest is printed and not counted. TLFC
+Leases: collections plus penalties plus other interest.
+
+Extraction: the three columns are written as printed on `tranche_balance` and the current `period_history` row
+(absent where the layout does not print the column); `interest` is derived from the parts it counts, with op sum.
+Per currency on Finloc. 38,683 pre-existing leaves unchanged over 48 samples; source links 0 failed, 0 not
+verifiable. Carried history rows are not back-filled.
+UI-Review and UI-Partner: column group "Income (not part of the balance)" after Contracts in the Roll-forward /
+Balance history table: Interest collections, Prepayment penalties, Other interest (when any month is non-zero),
+and "Interest (earlier reports)" for months without the split, with a line saying so. With no split at all the
+group is one "Interest" column. Under Balances the printed lines sit beneath Interest, prefixed "as printed:"
+(not "of which": they are not always parts of it).
+Both tables are now plain tables on `ds-table` classes, because `DataTable` has no grouped header.
+
+Checks on the merge: web 899 passed, 17 skipped, tsc clean; extraction default 258 passed, 95 skipped;
+worker/validate 40; API 533 passed, 9 skipped; contracts pass. Rules not re-run on the merge (Extraction ran 240
+passed, 1 skipped on its branch). Seen in a browser: TLFC LP July extracted through the stack (1,116 of 1,116
+links verified; interest 894,011.31 = collections 894,011.31 + penalties 0.00; other interest 10,773.94 shown,
+not counted), review page Roll-forward and Balances; the partner deal page for Dynamic June (one Interest
+column). Not seen: a published month with the split on the partner page (nothing was published).
+Open: the Roll-forward is 1,784 px wide on TLFC LP, so the income group needs a sideways scroll at 1440 px.
+
+## Lead: wave F, labels per deal (tester decision 1), merged on `integration/wave-f` (2026-11-30)
+
+Decision: a TAO Admin can change the names of a deal's table rows and columns without a developer. Parsing is
+unchanged. Partners see the same names (Lead's assumption, recorded in the v3 brief).
+Contract: `contracts/labels.json` (103 keys in 8 groups, per-layout names, max 60 characters),
+`GET`/`PUT /master/deals/{deal_slug}/labels`, `PublishedDeal.labels`, migration `017_deal_labels.sql`.
+The name shown: the deal's own label, else the layout name, else the default.
+
+- API: `api/app/labels.py`. Layout comes from the deal's newest period with an extraction (rejected and failed
+  uploads skipped); a deal with none gets defaults. PUT is all-or-nothing, tao_admin only, one `master_change`
+  audit entry with before/after; a no-op writes none. `labels` is added to the published deal on read, behind
+  `partner_filter`. The catalogue is cached per process: an edit to `labels.json` needs an API restart.
+- UI-Admin: "Labels" button on each deal row of the program record page opens a dialog: 8 collapsible groups, a
+  search, the standard name and its origin per row, Reset, a reason of 10 characters or more, one PUT with the
+  changed keys. Read only for tao_analyst.
+- UI-Review: `labelsFor(ex, effective)`; the Review page and the Correct a value dialog fetch the deal's labels.
+  Headers, rows, aria-labels, the "Not shown" line, pointer text built at render time and the Correct search use
+  them. Built-in names show while the request loads or if it fails. A test holds `LABELS` and `LAYOUT_LABELS`
+  equal to the catalogue.
+- UI-Partner: `web/src/portfolio/labels.ts` maps deal-page elements to catalogue keys. The page keeps its own
+  wording unless the label differs from the catalogue default. KPI tiles, card titles and the obligors table are
+  not mapped. The Balances card's Charge-off row uses `rollforward.charge_off`.
+
+Checks on the merge: web 951 passed, 17 skipped, tsc clean; API 553 passed, 9 skipped; contracts pass.
+Seen on the real stack: migration 017 applied on PostgreSQL; layout names for TLFC LP; a label set on Dynamic
+Capital through the dialog showed on the partner deal page, the review page and the investor's published deal,
+with an audit entry; investor gets 403 on the master route; the label was reset through the dialog.
+Not done: e2e; the dialog as tao_analyst in a browser; long labels in dense headers. Not in scope: an extraction
+template per deal.
+
+## 2026-12-01 — Lead (as QA & Demo): wave F e2e and demo screenshots
+
+Built: `tests/e2e/specs/15-tester-feedback.spec.ts` (3 tests) and Journey 10, step 15, in `docs/demo.md` with ten
+new screenshots (`docs/demo/15-*.png`). 15a: TLFC (Leases) and Dynamic Capital July 2026 extract with every
+source link verified (1,043 of 1,043 and 1,197 of 1,197, no R23), the income parts add up to Interest, the
+roll-forward shows the income group, a covenant source link opens the larger page viewer inside the window.
+15b: Use template fills the note in Publish; the investor's deal page shows the income group; Upload report shows
+where the deal stands. 15c: a label set on the program record page shows on the Review report, the investor's
+deal page and the published object, with a `master_change` entry; analyst read only; partner roles 403; reset.
+
+Changed in existing tests: `lib/deal.ts` skips the reference comparison for the three income fields (not in
+`docs/dashboard-json`; still checked against the published object); `10-editing.spec.ts` uses exact button and
+dialog names; `lib/facts.ts` adds the two deals and `STEP15`; `14-hold-and-notify.spec.ts` waits for Profile to
+load. All screenshots of steps 1 to 14 were retaken by the same run.
+
+Run: see `docs/demo.md` "Run it" (private stack recipe). Last full run from `down -v`: 50 of 50, tests 11 min 42 s.
+Contract check passes. Run record and the three unclean runs are in `docs/demo.md` "Wave F runs".
+
+Not covered: the news "asked us to slow down" message (the fixture never rate-limits); correcting a value on the
+page in the larger Corrections dialog beyond what step 10b already does through the search; long labels in dense
+headers; Lighthouse was not re-run. Requests logged: API process crash (Data & API), Profile checkbox race
+(UI-Admin), partner Balance history width and whole-dollar rounding (UI-Partner).
+
+## 2026-12-01 — Lead: the API comes back after a crash
+
+Seen once in six e2e runs: the API server process died with `malloc_consolidate(): invalid chunk size` and, under
+`uvicorn --reload`, stayed dead with the container still up. Cause not found: a load test of about 5,000 page
+renders, 24 at a time, did not reproduce it.
+
+Changed (`docker-compose.yml`, `docker-compose.prod.yml`): the API runs under `init: true` with
+`restart: unless-stopped` and `PYTHONFAULTHANDLER=1`; the dev stack starts uvicorn without `--reload` unless
+`API_RELOAD=--reload` is set. Checked on the private stack by sending SIGABRT to the server process: the log got
+"Fatal Python error: Aborted" with every thread's stack, Docker restarted the container (restart count 1) and
+`/health` answered again after 12 s. The production file was parsed (`docker compose config`), not run.
+
+Still open: the cause of the crash (request to Data & API). A request in flight when the process dies fails; the
+browser shows its usual load error until the next request.

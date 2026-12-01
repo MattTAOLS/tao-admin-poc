@@ -698,3 +698,51 @@ The Lead reads this at every merge.
   The design's "run once on upgrade" is not automatic in the worker: queue one recheck run when the Lead decides.
   (7) Excluded stories' open adverse items are dismissed with `state_by` null and the note "Excluded by the news check:
   <reason>"; the adverse list should show that as the check, not a person.
+- 2026-11-27 — Lead to Data & API (wave F): (1) the API's own run error "news queue unavailable" (`source: "api"`)
+  carries no `code`; set `source_down` (contract: `NewsRun.errors[].code`). (2) `GET /uploads?deal_slug=` has no stated
+  order or paging; Upload report sorts in the UI and reads one page. State the order in the contract or add
+  `?latest=1`. (3) `finding_key` includes `fields`, so an R23 finding's identity changes when the failing set changes
+  and an acknowledgement would not carry over a re-run; say if R23 should key on the rule alone.
+- 2026-11-27 — Lead to QA & Demo (wave F): V-10 e2e for the reported cases (TLFC Leases RVL, Dynamic, TLFC covenant
+  check, Finloc roll-forward links), the note template in Publish, and Run now messages; new screenshots.
+- 2026-11-27 — Lead to Extraction (wave F): `test_m5_move_trust_printed_change[TLFC_LP-202607]` asserts a negative
+  printed change; the page prints 156 and the read-back confirms it. Fix the test or the reading.
+- 2026-11-30 — Lead to Design System (wave F): a column-group header option on `DataTable` (one spanning header
+  over some columns, sticky with the header row). The review Roll-forward and the partner Balance history table
+  left `DataTable` for a plain table to get the "Income (not part of the balance)" group; the partner table lost
+  its sticky header.
+- 2026-11-30 — Lead to Data & API (wave F): the published deal carries no layout or template id, so the partner
+  page cannot name Charge-off per layout as the review page does (`meta.layout`). Copy `meta.layout` onto the
+  publication (contract change, Lead) if the per-deal labels work does not replace this.
+- 2026-11-30 — Lead to Rules (wave F): no rule reads the income parts. Possible check: `interest` equals the sum
+  of the leaves in `sources[/tranche_balance/interest].derived_from`. Not on F-PIL or the servicer report, where
+  `interest` is a plain read.
+- 2026-11-30 — Lead to Design System / shell (wave F): `web/src/shell/api.ts` `fail()` keeps `code` and `message`
+  of an error and drops a 422's `errors[]`. The Labels dialog can mark the failing row only when the message names
+  the key. Pass `errors` through on the thrown error.
+- 2026-11-30 — Lead to QA & Demo (wave F): pointer text on the review screen changes once deal labels load
+  ("Tranche balance · closing" becomes "Tranche balance · Closing"; "Covenant X, threshold" becomes "Covenant X,
+  Threshold"). `tests/e2e/lib/facts.ts` matches case-insensitively and should hold; any exact-text assertion needs
+  a look. New flows to cover: Labels dialog (program record), a label showing on the review and partner pages,
+  the income group, Correct a value on the page.
+- 2026-11-30 — Lead to UI-Partner (wave F): the Balance history table shows the charge-off column whenever a row
+  holds a value, zero included; the review Roll-forward hides a column with no non-zero month. Use the same rule.
+- 2026-12-01 — Lead to Data & API (wave F e2e): the API process died once in six full e2e runs with
+  `malloc_consolidate(): invalid chunk size` (native heap corruption, no Python traceback), while step 10a was
+  loading a Review report. Under `uvicorn --reload` the child was not restarted and every later request timed out
+  until the container was recreated. `api/app/pdf.py` already serialises PDFium calls with `PDFIUM_LOCK`; check
+  whether PDFium objects (page, bitmap) are released outside the lock by the garbage collector, and close them
+  inside it. Also say what restarts the API in `docker-compose.prod.yml` if the process dies.
+- 2026-12-01 — Lead to UI-Admin (wave F e2e): on Profile, a notification checkbox clicked before the saved
+  preferences arrive is overwritten when they land (seen once in `14-hold-and-notify.spec.ts` step 14c; the spec
+  now waits for the page to finish loading). Disable the checkboxes until the preferences have loaded.
+- 2026-12-01 — Lead to UI-Partner (wave F e2e): at 1440 px the investor's Balance history table scrolls sideways
+  and the income group starts off screen (`docs/demo/15-label-on-partner-page.png`). Balances shows "Adjustment to
+  portfolio (−) $0" where the review screen shows $0.01 for the same value (whole-dollar rounding on the partner
+  page); say if cents are wanted there.
+- 2026-12-01 — Lead to Data & API (follow-up to the API process crash above): not reproduced. Three rounds of
+  1,653 requests (every page of 26 uploads at 110, 200 and 300 dpi with a cleared cache, 24 at a time, mixed with
+  extraction and findings reads) ran with no crash, so concurrent rendering through `PDFIUM_LOCK` held and the
+  cause is still unknown. The compose files now set `PYTHONFAULTHANDLER=1` on the API: the next crash prints the
+  Python stack of every thread to the container log. When it happens, read `docker logs <api>` for
+  "Fatal Python error" and fix what the current thread was doing.

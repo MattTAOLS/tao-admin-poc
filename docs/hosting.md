@@ -149,7 +149,7 @@ Schedule the backup daily and copy `backups/` off the server. `backups/` sits on
 | | Laptop (`docker-compose.yml`) | Server (`docker-compose.prod.yml`) |
 | --- | --- | --- |
 | Web app | Vite development server, port 5173 | Built once, served by nginx |
-| API | `--reload`, port 8000 published | No reload, internal only, reached through `/api/` on the web port |
+| API | No reload unless `API_RELOAD=--reload` is set, port 8000 published | No reload, internal only, reached through `/api/` on the web port |
 | Source code | Mounted from the folder | Copied into the images; the server runs the images, not the folder |
 | Database password | `tao`/`tao` in the compose file | From `.env` |
 | Postgres and Redis ports | Published (5432, 6379) | Not published |

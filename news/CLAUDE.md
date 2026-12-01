@@ -74,3 +74,18 @@ article page, date_status) → context terms → Claude check (check.py) → wri
 - Daily cap per source per local day (company_feeds.daily_cap, default 200), counted from today's news_run.stats.
 - Never delete a row. A recheck sets excluded and dismisses only open adverse items.
 - Queue messages: a bare run id (manual or recheck; trigger read from the row) or `{"type":"test","provider":"<p>"}`.
+
+## Wave F — a run that explains itself (built 2026-11-27, tester item T-14)
+
+- Every error a run records carries `code` (contract NewsRun.errors[].code; list in `sources.net.CODES`): rate_limited
+  (HTTP 429 and GDELT's rate notice), source_down (timeout, connection failure, 5xx), page_unreadable,
+  check_unavailable, no_credentials, other. `message` is unchanged and still scrubbed. A source raises
+  `SourceError(message, status, code)`; `Run._clean` writes "other" for anything without a listed code.
+- GDELT's plain-text notice ("Please limit requests to one every N seconds", HTTP 200) is a 429: `gdelt.rate_notice`
+  recognises that sentence only. One retry after RETRY_WAIT, three requests in a row skip GDELT for the run with one
+  rate_limited error. Any other plain-text reply is an ordinary error and resets the count.
+- page_unreadable is a note, not a failure: at most one per company and run, only when the story is stored without a
+  confirmed date, and a run whose only errors are page_unreadable ends `ok`.
+- One run at a time on a host: `store.claim_run` claims a queued run only while no other run is `running`, so a
+  second worker never fetches beside the first (the request limiters are per process). The run stays queued and the
+  next pass takes it.

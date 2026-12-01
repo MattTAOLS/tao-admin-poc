@@ -8,7 +8,7 @@ def deals():
     for f in sorted(glob.glob(str(ROOT / "docs/dashboard-json/*.dashboard.json"))):
         if not pathlib.Path(f).name.startswith("program-"): yield pathlib.Path(f).name, json.loads(pathlib.Path(f).read_text(encoding="utf-8"))   # UTF-8, not the host default: vintage labels carry U+2012
 
-def test_rules_load(): assert len(load_rules()["rules"]) == 22
+def test_rules_load(): assert len(load_rules()["rules"]) == 23   # R23 source links verified (wave F)
 
 # Reference deals whose tranche roll-forward does not close, with the gap R05 must report. Empty: Meridian OneCap
 # (-598,714.81, its charge_off), Finloc (-4,163.85, July charge_off) and TLFC LP (+2,782.68, July adjustment_increase)

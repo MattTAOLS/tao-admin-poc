@@ -24,7 +24,8 @@
     "computed_unused": 34980028.48,
     "unused": 34908028.48,
     "computed_util": 0.300399,
-    "util": 0.3003994304
+    "util": 0.3003994304,
+    "page_from": "hint"
   },
   "resolution": null,
   "targets": [

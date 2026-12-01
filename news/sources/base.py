@@ -83,11 +83,11 @@ class PaidSource:
 
     def fetch(self, query, now, window=None):
         if self.missing:
-            raise SourceError(f"{self.provider}: no {', '.join(self.missing)} stored")
+            raise SourceError(f"{self.provider}: no {', '.join(self.missing)} stored", code="no_credentials")
         try:
             return self._fetch(query, now, window)
         except SourceError as exc:
-            raise SourceError(scrub(str(exc), self.secret_values()), status=exc.status) from None
+            raise SourceError(scrub(str(exc), self.secret_values()), status=exc.status, code=exc.code) from None
         except Exception as exc:
             raise SourceError(scrub(f"{type(exc).__name__}: {exc}", self.secret_values())) from None
 

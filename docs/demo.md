@@ -1,7 +1,7 @@
 # TAO Admin POC — demo walkthrough
 
 The build plan's demo script (section "Demo script and acceptance", steps 1–7), then MOVE Trust month by month (step
-9), the wave B editing steps (step 10) and the wave C people steps (step 11), the wave D company pages (step 12), the wave E news screening (step 13) and Save for later with per-person notify choices (step 14), run in order from a fresh database,
+9), the wave B editing steps (step 10) and the wave C people steps (step 11), the wave D company pages (step 12), the wave E news screening (step 13), Save for later with per-person notify choices (step 14) and the wave F tester feedback changes (step 15), run in order from a fresh database,
 with the screenshots the Playwright tests capture on every run (`docs/demo/*.png`). Each step below is one test (or a
 few) in `tests/e2e/specs/`; the negative tests sit between the steps where their state exists. Every number here comes from
 the real SetRep PDFs in `data/samples/` and the shared dashboard objects in `docs/dashboard-json/`.
@@ -19,7 +19,7 @@ docker compose exec api python -m app.seed  # Git Bash: prefix MSYS_NO_PATHCONV=
 cd tests/e2e
 npm ci
 npx playwright install chromium
-npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-14, 40-70 minutes on a busy host
+npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-15, 40-70 minutes on a busy host
 npm run lighthouse                          # optional: accessibility on the four main pages, after test:e2e
 ```
 
@@ -616,6 +616,71 @@ partner notifications stay on, as step 11 left them.
 ![Audit: added by hand, left out](demo/14-audit-added-left-out.png)
 ![The added partner user is told](demo/14-added-partner-notification.png)
 
+## Journey 10 — tester feedback (wave F)
+
+### Step 15. Source links proved, the income columns, the note template and labels per deal
+
+`specs/15-tester-feedback.spec.ts`. The reports are TLFC (Leases) and Dynamic Capital July 2026, the two the testers
+named; no earlier step uploads either deal. The label, the reasons and the note are test data.
+
+**15a. Every source link is read back.** J. Moreau's role uploads both reports through the API. Both reach Needs
+review with one note and no block. The extraction reads each linked value back from the page it points to and counts
+the result in `meta.source_links`: TLFC (Leases) 1,043 of 1,043 verified, Dynamic Capital 1,197 of 1,197, none failed
+and none left unchecked, so rule R23 raises nothing. The Review report says so in one line under the header.
+
+![Source links verified](demo/15-source-links-verified.png)
+
+The July row of the roll-forward carries the income parts as printed: interest collections $54,780.62, prepayment
+penalties $0.00 and other interest $208.91, which add up to the Interest figure of $54,989.53. They sit in their own
+column group, "Income (not part of the balance)", after the balance columns. The line under the table names the
+column that is hidden because no month has a value in it.
+
+![Roll-forward with the income group](demo/15-rollforward-income-group.png)
+
+A source link in the Covenants table opens the page viewer at the larger size. The test checks the viewer is wider
+than 90% of the window and that all four edges are inside it. Page 17 opens with the covenant's row outlined.
+
+![The larger page viewer](demo/15-page-viewer-large.png)
+
+**15b. Use template, publish, and what the investor sees.** A. Patel's role opens Publish to partner. The note field
+is empty until Use template is pressed; the template then names the deal, the program and the covenant summary, with
+no field left in braces. Approve and publish.
+
+![Use template in Publish](demo/15-publish-use-template.png)
+
+The investor's deal page shows the same income parts: under "Interest collected" in Balances, each marked "as
+printed:", and in the Balance history table under the same group heading as the review screen.
+
+![Investor deal page: income group](demo/15-partner-income-group.png)
+
+On Upload report, picking TLFC (Leases) shows where the deal stands before a file is chosen: last published Jul 2026,
+newest period uploaded Jul 2026 (Published), and the collection period set to 2026-08.
+
+![Upload report: where the deal stands](demo/15-upload-where-deal-stands.png)
+
+**15c. Labels per deal.** Partners › Investor › MOVE Trust, Labels on the TLFC (Leases) row. The pop-up names the
+report layout (`move-trust-settrep-guarantor-v1`) and lists the 103 names in eight groups. Find a name: "Opening".
+In Roll-forward by month, the deal's own name is set to "Opening pool balance (QA demo)", with a reason. Save 1 name.
+
+![Labels of one deal](demo/15-labels-dialog.png)
+
+`GET /master/deals/{deal_slug}/labels` now returns the one own label, and the Platform audit log has a
+`master_change` entry with the old name, the new name and the reason. The Review report and the investor's deal page
+both show the new column name; the published deal object carries it in `labels`. Dynamic Capital, in the same
+program, keeps "Opening".
+
+![The name on the Review report](demo/15-label-on-review.png)
+![The name on the investor's deal page](demo/15-label-on-partner-page.png)
+
+A TAO Analyst opens the same pop-up read only, with no Save button, and the API refuses the analyst's `PUT` (403).
+Investor and Manager roles get 403 on the route. The spec then sets the label back to the standard name through the
+API, with a reason, so a second `master_change` entry records the reset.
+
+![An analyst reads the labels](demo/15-labels-analyst-read-only.png)
+
+Not covered by a test: the news run message for a source that asks us to slow down. The demo stack reads news from
+the fixture, which never rate-limits; the message is covered by the UI unit tests.
+
 ## Acceptance (build plan), measured 2026-11-04
 
 Two runs on the QA stack (Windows 11, Docker Desktop), each from `docker compose down -v`, then `up -d` (images
@@ -672,3 +737,19 @@ new Publish pop-up and step 14 added: two full runs from `down -v`, up, seed and
 48 s, tests 14 min 7 s); step 14 about 1 min 43 s. Run 2, 47 of 47: 14 min 31 s (1 min 0 s, 13 min 31 s); step 14
 about 1 min 40 s. Before step 14 existed, the 44 earlier tests with the updated step 11d also passed 44 of 44 from a
 fresh database (tests 21 min 18 s, while the images had just been built).
+
+**Wave F runs, 2026-12-01.** On `integration/wave-f` (256ef13), private stack with `scripts/compose.news-fixture.yml`,
+images already built. The 47 existing tests were first run unchanged: 26 passed, 6 failed, 15 did not run. Three
+causes, all in the tests: the page-versus-reference check did not know the three income fields, which the shared
+dashboards do not carry (steps 3 and 9c); "Edit Tranche balance, Interest" matched two buttons once "Interest
+collections" existed (step 10a); the other failures followed from step 10 not publishing. With those fixed and
+step 15 added, the last full run from `down -v`, up, seed and `npx playwright test --project=demo` was 50 of 50:
+start and seed 37 s, tests 11 min 42 s; step 15 about 55 s. TLFC (Leases) July extracted in 15 s and Dynamic Capital
+July in 19 s (22 pages each, measured in the run before).
+
+Three earlier runs that day did not finish clean, none from wave F logic: (1) a host network change made the browser
+drop every request for one page load (`ERR_NETWORK_CHANGED`, step 12a); (2) the API process died once with
+`malloc_consolidate(): invalid chunk size` during step 10a and, under `uvicorn --reload`, was not restarted, so
+every later request timed out (logged for Data & API in `docs/requests.md`); (3) step 14c unticked a Profile
+checkbox before the saved preferences had loaded and the click was overwritten; the spec now waits for the page to
+finish loading (the race in the Profile page is logged for UI-Admin).

@@ -47,7 +47,11 @@ export type PeriodRow = {
   principal: number; principal_prepayments: number; losses: number; interest: number; recoveries: number
   charge_off?: number | null
   opening_contracts: number; closing_contracts: number
-}
+} & IncomeSplit
+
+/** Wave F (contracts/extraction.schema.json): the parts of `interest`, as printed. Income, not part of the balance
+ * roll-forward. Months published before the split carry only `interest`. */
+export type IncomeSplit = { interest_collections?: number | null; prepayment_penalties?: number | null; other_interest?: number | null }
 
 export type RatioHistoryRow = { month?: string; [k: string]: number | string | undefined }
 
@@ -87,7 +91,7 @@ export type Deal = {
     opening: number; closing: number; change_abs: number; change_pct: number
     principal: number; principal_prepayments: number; losses: number; interest: number; recoveries: number
     charge_off?: number | null
-  }
+  } & IncomeSplit
   tranche_amount?: { opening: number; closing: number }
   contracts: { opening: number; closing: number; change_abs: number; change_pct: number | null }
   program?: { program_limit: number; program_amount: number; unused_facility: number | null; program_utilization_pct: number; maximum_program_limit: number | null }
@@ -115,6 +119,9 @@ export type Deal = {
   /** The publication version shown and every version of this month (PublishedDeal, wave B). */
   version?: number
   versions?: PublicationVersion[]
+  /** Wave F (PublishedDeal.labels): every key of contracts/labels.json with the name to show for this deal.
+   * Absent on an older API: the page keeps its own names. See labels.ts. */
+  labels?: Record<string, string> | null
   [k: string]: unknown
 }
 
