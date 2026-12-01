@@ -14,7 +14,7 @@ for n, s in [("extraction.schema.json", ext), ("finding.schema.json", fin)]:
     except Exception as e: report(n, False, str(e)[:200])
 rules = yaml.safe_load((root/"contracts/rules.yaml").read_text())
 ids = [r["id"] for r in rules["rules"]]
-report("rules.yaml ids R01..R23", ids == [f"R{i:02d}" for i in range(1, 24)])
+report("rules.yaml ids R01..R24", ids == [f"R{i:02d}" for i in range(1, 25)])
 report("rules.yaml fields", all({"id","layer","severity","phase","title","fields","message"} <= set(r) for r in rules["rules"]))
 meta = {"upload_id": "00000000-0000-4000-8000-000000000000", "pass": 1, "template_id": "fpil-2.0-settrep-v1", "page_count": 16,
         "extracted_at": "2026-10-28T00:00:00Z", "engine": {"text_layer": "pdfplumber", "model": "claude"}}

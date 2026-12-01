@@ -3,7 +3,7 @@ import { Card, formatPeriod } from '@/design/components'
 import { roleLabel, type Role } from '../roles'
 import { useSession } from '../session'
 import { ADMIN_PAGES, PARTNER_PAGES } from '../pages'
-import type { DateFormat, DisplayPrefs, Features, NotificationKind, NumberFormat } from '../types'
+import type { DateFormat, DisplayPrefs, Features, NotificationKind, NotificationPref, NumberFormat } from '../types'
 
 export type ShellId = 'admin' | 'investor' | 'manager'
 export const shellFromPath = (pathname: string): ShellId =>
@@ -13,6 +13,18 @@ export const profilePath = (s: ShellId) => (s === 'admin' ? '/admin/settings/pro
 export const notificationsPath = (s: ShellId) => (s === 'admin' ? '/admin/notifications' : `/${s}/notifications`)
 /** Kinds only TAO users receive (decision S3: report_late). */
 export const TAO_ONLY_KINDS: NotificationKind[] = ['report_late']
+
+/** The rows to show when a load of the preferences answers: the answer, with every change the person has made and not
+ * yet saved kept on top. `shown` is what the grid holds, `saved` what the last answer said (null before the first). */
+export function keepUnsaved(shown: NotificationPref[], saved: NotificationPref[] | null, loaded: NotificationPref[]): NotificationPref[] {
+  if (!saved) return loaded
+  const was = new Map(saved.map(r => [r.kind, r])), now = new Map(shown.map(r => [r.kind, r]))
+  return loaded.map(r => {
+    const s = was.get(r.kind), e = now.get(r.kind)
+    if (!s || !e || r.required) return r
+    return { ...r, in_app: e.in_app !== s.in_app ? e.in_app : r.in_app, digest: e.digest !== s.digest ? e.digest : r.digest }
+  })
+}
 
 export function useShell(): ShellId { return shellFromPath(useLocation().pathname) }
 

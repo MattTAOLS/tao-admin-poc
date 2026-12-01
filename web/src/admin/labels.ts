@@ -75,3 +75,47 @@ export function changedLabels(rows: LabelRow[], drafts: Drafts): Record<string, 
   for (const r of rows) if (isChanged(r, drafts)) out[r.key] = drafts[r.key].trim() || null
   return out
 }
+
+/** Past this many characters a changed row shows its length: a long name wraps in a table header. Not an error. */
+export const LONG_LABEL = 40
+/** The hint under a changed row whose name is longer than LONG_LABEL and still within the limit. */
+export function longLabelHint(text: string, max = CATALOGUE.max_length): string | undefined {
+  const n = text.trim().length
+  return n > LONG_LABEL && n <= max ? `${n} of ${max} characters. Long names wrap in table headers.` : undefined
+}
+
+const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
+/** The key one entry of a 422's `errors[]` is about: `key` (or `field`), else the last part of a `loc` path that is a
+ * sent key (the shape of the API's request-validation errors: ["body", "labels", "<key>"]). */
+function errorKey(item: Record<string, unknown>, keys: Set<string>): string | undefined {
+  const named = str(item.key) ?? str(item.field)
+  if (named) return keys.has(named) ? named : undefined
+  const loc = Array.isArray(item.loc) ? item.loc.filter((x): x is string => typeof x === 'string') : []
+  return loc.reverse().find(x => keys.has(x))
+}
+
+/** The message per failing row of a refused PUT, by key, for the keys that were sent. From the error's `errors[]` when
+ * it names keys; else from the message, which lists the problems as "<key>: <why>" joined by "; ". */
+export function rowErrors(e: { message?: string; errors?: Record<string, unknown>[] }, sent: string[]): Record<string, string> {
+  const keys = new Set(sent)
+  const out: Record<string, string> = {}
+  for (const item of e.errors ?? []) {
+    const key = errorKey(item, keys)
+    const text = str(item.message) ?? str(item.msg) ?? e.message
+    if (key && text) out[key] = out[key] ? `${out[key]} ${text}` : text
+  }
+  if (Object.keys(out).length) return out
+  const message = e.message ?? ''
+  // A part that does not start with "<key>: " belongs to the part before it ("…cannot be empty; send null to remove it").
+  const parts: string[] = []
+  for (const p of message.split('; ')) {
+    if (parts.length && !/^[\w.]+: /.test(p)) parts[parts.length - 1] += '; ' + p
+    else parts.push(p)
+  }
+  for (const key of sent) {
+    const own = parts.filter(p => p.startsWith(key + ':'))
+    if (own.length) out[key] = own.join('; ')
+    else if (message.includes(key)) out[key] = message
+  }
+  return out
+}

@@ -2056,3 +2056,54 @@ and rule R06 already closes the count with either sign. The test now states the 
 the source link was read back. Comment in `rules/checks.py` R06 corrected; no behaviour changed.
 
 Checks: extraction suite with `EXTRACT_ALL=1` 669 passed, 44 skipped; rules 252 passed; contracts pass.
+
+## 2026-12-01 — Lead: wave G, the items left open after wave F, merged on `integration/wave-g`
+
+Contracts: rule R24 "Income parts add up to interest" (review); `finding.schema.json` accepts R24; `GET /uploads`
+order stated (newest `uploaded_at` first, no paging).
+
+- Design System: `DataTable` column groups (`Column.group`, sticky two-row head, `ds-table__groupedge`);
+  `ApiError.errors` carries a 422's `errors[]` (`isApiError`); Profile notification controls are disabled until
+  the preferences have loaded and a late answer no longer overwrites an unsaved change.
+- UI-Partner: Balance history on `DataTable` with the income group; Charge-off column only when a month is
+  non-zero; "Closing tranche balance" header is "Closing" and the card subtitle names the balance.
+- UI-Review: Roll-forward on `DataTable` groups; headers wrap, cells tighter, Period pinned; the Extracted values
+  card and the Correct a value list wait for the deal's labels (no name swap); R23 outlines and "rules reading
+  this value" come from `context.failures`; R24 card lists its parts.
+- UI-Admin: Labels dialog marks each failing row from `errors[]` (message match as fallback); hint past 40
+  characters.
+- Data & API: `PUT` deal labels 422 returns `errors[{key, message}]`; news queue failure carries `source_down`;
+  uploads order has an id tie-break and a test; `pdf.py` closes bitmap, page and document inside the lock on
+  every path. No path was found where a PDFium object was freed outside the lock, before or after.
+- Rules: R24 with fixtures from a real TLFC (Leases) July extraction; R23 `fields` is always
+  `meta:/source_links`; R11 keys tranche continuity by number and listing, so a tranche on two currency pages
+  (Finloc) is not a new tranche.
+- News: GDELT pacing (one request at a time, 6 to 12 s gap, wider on 429, `Retry-After`, 450 s per company,
+  75 min per run; `NEWS_GDELT_*`).
+- Extraction: investigation only, no change. Finloc's combined opening differs from the prior closing by the USD
+  revaluation at the new spot rate (+64,124.04, +106,968.53, −47,609.31); each currency opens at its prior close.
+  TLFC LP May and July open with the newly funded tranche 156 (6,901,965.07, 88 contracts) and 157
+  (4,464,050.18, 57 contracts) included. The extraction reads the printed figures.
+
+Checks on the merge: web 982 passed, 17 skipped, tsc clean; API 559 passed, 9 skipped; rules and worker/validate
+342 passed (agent run, with samples); news 305 passed (agent run); contracts pass; e2e 50 of 50; Lighthouse 100 on
+the four pages. Production compose run as a private project: builds, starts, and the API restarts after SIGABRT
+(restart count 1, `/health` back after 37 s, stack dump in the log).
+
+Measured in a browser at 1440 px (content width 1,110 to 1,146 px): the investor Balance history fits with no
+sideways scroll on TLFC LP, TLFC (Leases) and Finloc, header sticky. The review Roll-forward is still 1,811 px on
+TLFC LP, 1,820 on Finloc and 1,550 on TLFC (Leases): 11 to 13 money columns with cents do not fit; it scrolls with
+Period pinned. Three 60-character labels wrap to three header lines on both screens and add no width.
+
+Open:
+- News: pacing does not reach the goal. Live, GDELT refused about 4 requests in 5 at any gap; Stride had 0
+  articles in 90 days and Dynamic 26 with none naming it in the title. A paid source is a decision for Matt.
+- The API crash cause is unknown.
+- R11 accepts any contract-count increase when a new tranche exists; the object has no per-tranche counts to
+  check it against.
+- The review Roll-forward width, above. Labels built outside the Extracted values card (R23 failures table,
+  comment thread labels) can still change when the labels arrive. `ProfilePage` remounts the preferences card
+  when the session refreshes and drops unsaved edits.
+- `news/CLAUDE.md` still describes the old retry rule. `column-group` test id is set by a layout effect in
+  `RowTable`; a test-id option on the DataTable group header would replace it.
+- Draft reply to the testers: `docs/feedback/tao-admin-poc-tester-feedback_Memo_v1.md`.

@@ -109,7 +109,8 @@ describe('Comment threads on the Review report', () => {
     await screen.findByRole('article', { name: /Tranche balance roll-forward/ })
     const btn = await within(card()).findByRole('button', { name: /^Comment on R05 .*, 2 comments$/ })
     expect(within(btn).getByTestId('comment-count').textContent).toBe('2')
-    expect(screen.getByRole('button', { name: 'Comment on Tranche balance, Principal prepayments, 1 comment, resolved' })).toBeTruthy()
+    // The Extracted values card comes after the findings: it waits for the deal's labels request to settle.
+    expect(await screen.findByRole('button', { name: 'Comment on Tranche balance, Principal prepayments, 1 comment, resolved' })).toBeTruthy()
     // Header: every thread on the upload
     await userEvent.click(screen.getByRole('button', { name: 'Comments (2)' }))
     const dlg = await screen.findByRole('dialog', { name: 'Comments (2)' })

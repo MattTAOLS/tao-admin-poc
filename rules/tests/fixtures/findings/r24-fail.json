@@ -1,0 +1,48 @@
+{
+  "id": "7777bb3f-229a-5b88-9c63-8dd7cdbf672b",
+  "extraction_id": "00000000-0000-4000-8000-000000000000",
+  "rule_id": "R24",
+  "layer": "arithmetic",
+  "severity": "review",
+  "message": "Income parts add up to 54780.62, the object says interest 54989.53; difference 208.91",
+  "fields": [
+    "/tranche_balance/interest",
+    "/tranche_balance/interest_collections",
+    "/tranche_balance/prepayment_penalties",
+    "/tranche_balance/other_interest"
+  ],
+  "status": "open",
+  "created_at": "2026-10-28T00:00:00Z",
+  "our_value": 54780.62,
+  "report_value": 54989.530000000006,
+  "difference": 208.91,
+  "tolerance": 1.0,
+  "unit": "currency",
+  "source_page": 2,
+  "context": {
+    "interest_collections": 54780.62,
+    "prepayment_penalties": 0.0,
+    "other_interest": null,
+    "computed": 54780.62,
+    "interest": 54989.53,
+    "parts": [
+      {
+        "pointer": "/tranche_balance/interest_collections",
+        "value": 54780.62
+      },
+      {
+        "pointer": "/tranche_balance/prepayment_penalties",
+        "value": 0.0
+      },
+      {
+        "pointer": "/tranche_balance/other_interest",
+        "value": null
+      }
+    ],
+    "page_from": "leaf"
+  },
+  "resolution": null,
+  "targets": [
+    "/tranche_balance/interest"
+  ]
+}

@@ -156,6 +156,21 @@ def test_put_422_changes_nothing(client, changes):
     assert len(master_changes(client)) == 1
 
 
+def test_put_422_names_each_failing_key(client):
+    """The 422 keeps {code, message} and adds errors[]: one {key, message} per failing key, in body order."""
+    r = put(client, {"balances.opening": "Start of month", "no.such.key": "Name", "balances.closing": "x" * 61, "balances.principal": " "})
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["code"] == "invalid"
+    assert body["errors"] == [{"key": "no.such.key", "message": "not a key of contracts/labels.json"},
+                              {"key": "balances.closing", "message": "longer than 60 characters"},
+                              {"key": "balances.principal", "message": "a label cannot be empty; send null to remove it"}]
+    assert body["message"] == "; ".join(f"{e['key']}: {e['message']}" for e in body["errors"])        # the joined line, unchanged
+    assert body["message"].startswith("no.such.key: not a key of contracts/labels.json; balances.closing: longer than 60 characters")
+    assert set(body) == {"code", "message", "errors"}
+    assert get(client).json()["labels"] == {} and master_changes(client) == []                       # all or nothing
+
+
 def test_put_needs_a_reason_and_labels(client):
     for body in ({"labels": {"balances.opening": "Start"}}, {"labels": {"balances.opening": "Start"}, "reason": ""},
                  {"labels": {"balances.opening": "Start"}, "reason": "   "}, {"labels": {"balances.opening": "Start"}, "reason": None},

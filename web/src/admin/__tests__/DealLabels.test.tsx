@@ -4,10 +4,10 @@ import { screen, within, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderPage, fakeApi, httpError, DEALS, PROGRAMS, PARTNERS, COVENANTS } from './helpers'
 
-vi.mock('@/shell/api', () => ({ api: vi.fn() }))
+vi.mock('@/shell/api', async orig => ({ api: vi.fn(), isApiError: (await orig<typeof import('@/shell/api')>()).isApiError }))
 import { api } from '@/shell/api'
 import ProgramRecordPage from '../ProgramRecordPage'
-import { CATALOGUE, changedLabels, groupRows, isChanged, labelError, labelRows, matchesFilter, type DealLabels } from '../labels'
+import { CATALOGUE, changedLabels, groupRows, isChanged, labelError, labelRows, longLabelHint, matchesFilter, rowErrors, type DealLabels } from '../labels'
 
 const mockApi = vi.mocked(api)
 const routes: [string, JSX.Element][] = [['/admin/partners/:partnerId/programs/:programId', <ProgramRecordPage />]]
@@ -198,6 +198,84 @@ describe('Labels of a deal', () => {
     expect(opening.value).toBe('Opening NPV')
     expect(within(dialog).getByText('2 changed')).toBeTruthy()
     expect(within(dialog).queryByRole('status')).toBeNull()
+  })
+
+  it('marks the one row a 422’s errors[] names by key, with that entry’s message, and opens its group', async () => {
+    const message = 'the labels cannot be saved'
+    const refused = Object.assign(httpError(422, 'invalid', message), { errors: [{ key: 'contracts.opening', message: 'longer than 60 characters' }] })
+    mockApi.mockImplementation(fakeApi({ ...master, [`GET ${LABELS_PATH}`]: dealLabels(), [`PUT ${LABELS_PATH}`]: refused }))
+    const dialog = await openLabels()
+    type(box(dialog, 'Name for Opening (Balances)'), 'Opening NPV')
+    await openGroup(dialog, /^Contracts/)
+    type(box(dialog, 'Name for Opening (Contracts)'), 'Opening contracts')
+    await openGroup(dialog, /^Contracts/)                      // closed again: the refusal opens it
+    expect(within(dialog).queryByRole('table', { name: 'Contracts names' })).toBeNull()
+    type(within(dialog).getByLabelText(/Reason/), REASON)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save 2 names' }))
+    const row = (await within(dialog).findByRole('textbox', { name: 'Name for Opening (Contracts)' })).closest('tr')!
+    expect(within(row).getByRole('alert').textContent).toBe('longer than 60 characters')
+    expect(within(box(dialog, 'Name for Opening (Balances)').closest('tr')!).queryByRole('alert')).toBeNull()
+    expect(within(dialog).getByText(message)).toBeTruthy()
+    // Typing again clears the API's marks.
+    type(box(dialog, 'Name for Opening (Contracts)'), ' 2')
+    expect(within(row).queryByRole('alert')).toBeNull()
+  })
+
+  it('marks two failing rows in two groups, each with its own message, and opens both groups', async () => {
+    const refused = Object.assign(httpError(422, 'invalid', 'the labels cannot be saved'), { errors: [
+      { key: 'contracts.opening', message: 'longer than 60 characters' },
+      { type: 'string_type', loc: ['body', 'labels', 'aging.days_31_60'], msg: 'Input should be a valid string' },
+      { key: 'not.sent', message: 'not a key of contracts/labels.json' },
+    ] })
+    mockApi.mockImplementation(fakeApi({ ...master, [`GET ${LABELS_PATH}`]: dealLabels(), [`PUT ${LABELS_PATH}`]: refused }))
+    const dialog = await openLabels()
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Open all' }))
+    const aging = CATALOGUE.keys.find(k => k.key === 'aging.days_31_60')!
+    const agingBox = `Name for ${aging.layouts?.[LAYOUT] ?? aging.default} (Aging)`
+    type(box(dialog, 'Name for Opening (Contracts)'), 'Opening contracts')
+    type(box(dialog, agingBox), 'Not past due')
+    type(box(dialog, 'Name for Opening (Balances)'), 'Opening NPV')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close all' }))
+    type(within(dialog).getByLabelText(/Reason/), REASON)
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save 3 names' }))
+    await waitFor(() => expect(within(dialog).getAllByRole('table').map(t => t.getAttribute('aria-label'))).toEqual(['Contracts names', 'Aging names']))
+    expect(within(box(dialog, 'Name for Opening (Contracts)').closest('tr')!).getByRole('alert').textContent).toBe('longer than 60 characters')
+    expect(within(box(dialog, agingBox).closest('tr')!).getByRole('alert').textContent).toBe('Input should be a valid string')
+    expect(box(dialog, agingBox).getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('without errors[] the rows come from the message: one part per key', () => {
+    const message = 'balances.opening: longer than 60 characters; contracts.opening: a label cannot be empty; send null to remove it'
+    expect(rowErrors({ message }, ['balances.opening', 'contracts.opening', 'balances.principal'])).toEqual({
+      'balances.opening': 'balances.opening: longer than 60 characters',
+      'contracts.opening': 'contracts.opening: a label cannot be empty; send null to remove it',
+    })
+    // errors[] that names no sent key: the message decides.
+    expect(rowErrors({ message, errors: [{ type: 'missing', loc: ['body', 'reason'], msg: 'Field required' }] }, ['balances.opening']))
+      .toEqual({ 'balances.opening': 'balances.opening: longer than 60 characters' })
+    expect(rowErrors({ message: 'boom' }, ['balances.opening'])).toEqual({})
+  })
+
+  it('past 40 characters a changed row shows its length and the wrap hint; 60 stays the limit', async () => {
+    expect(longLabelHint('x'.repeat(40))).toBeUndefined()
+    expect(longLabelHint(` ${'x'.repeat(41)} `)).toBe('41 of 60 characters. Long names wrap in table headers.')
+    expect(longLabelHint('x'.repeat(61))).toBeUndefined()
+    mockApi.mockImplementation(fakeApi({ ...master, [`GET ${LABELS_PATH}`]: dealLabels({ 'balances.principal': 'x'.repeat(45) }) }))
+    const dialog = await openLabels()
+    const opening = box(dialog, 'Name for Opening (Balances)')
+    const row = opening.closest('tr')!
+    fireEvent.change(opening, { target: { value: 'x'.repeat(40) } })
+    expect(within(row).queryByText(/Long names wrap/)).toBeNull()
+    fireEvent.change(opening, { target: { value: 'x'.repeat(52) } })
+    const hint = within(row).getByText('52 of 60 characters. Long names wrap in table headers.')
+    expect(hint.getAttribute('role')).toBeNull()
+    expect(opening.getAttribute('aria-describedby')).toBe(hint.id)
+    expect(opening.getAttribute('aria-invalid')).toBeNull()
+    fireEvent.change(opening, { target: { value: 'x'.repeat(61) } })
+    expect(within(row).queryByText(/Long names wrap/)).toBeNull()
+    expect(within(row).getByRole('alert').textContent).toBe('Too long: 61 characters, the limit is 60.')
+    // A saved long name that is not changed shows no hint.
+    expect(within(box(dialog, 'Name for Principal (Balances)').closest('tr')!).queryByText(/Long names wrap/)).toBeNull()
   })
 
   it('a failed load offers Try again', async () => {

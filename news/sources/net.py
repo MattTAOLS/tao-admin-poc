@@ -11,6 +11,7 @@ Two protections for URLs that come from the web rather than from this code (arti
     socket timeout only limits each read (audit M11).
 The provider API hosts are fixed in the code and use neither."""
 import datetime as dt
+import email.utils
 import http.client
 import ipaddress
 import json
@@ -48,10 +49,11 @@ class SourceError(Exception):
     """One request to a source failed; the run records it and goes on. `status` is the HTTP status, if any. `code` is
     one of CODES: the one given, else from the status (429 rate_limited, 5xx source_down), else "other"."""
 
-    def __init__(self, message, status=None, code=None):
+    def __init__(self, message, status=None, code=None, retry_after=None):
         super().__init__(message)
         self.status = status
         self._code = code
+        self.retry_after = retry_after          # seconds the source asked us to wait (Retry-After), if it said
 
     @property
     def code(self):
@@ -94,6 +96,52 @@ class RateLimiter:
                 if gap > 0:
                     self.sleep(gap)
             self._last = self.clock()
+
+
+class Pacer:
+    """One request at a time for a source across the whole process, each at least `gap` seconds after the previous
+    one ended (ended, not started: a slow answer is not a pause). The caller gives the gap per call, so it can widen
+    it after a 429 and a new run starts again from its own smallest gap, waiting no longer than that."""
+
+    def __init__(self, clock=time.monotonic):
+        self.clock = clock
+        self._last = None
+        self._lock = threading.Lock()
+
+    def call(self, gap, fn, before=None):
+        """fn() alone. `before(wait)` gets the seconds still to wait and does the waiting; it may raise to give up,
+        and then nothing is requested."""
+        with self._lock:
+            wait = 0.0 if self._last is None else max(0.0, gap - (self.clock() - self._last))
+            if before is not None:
+                before(wait)
+            elif wait:
+                time.sleep(wait)
+            try:
+                return fn()
+            finally:
+                self._last = self.clock()
+
+
+def retry_after(headers, now=None):
+    """Seconds from a Retry-After header (a number of seconds or an HTTP date), else None."""
+    try:
+        value = (headers.get("Retry-After") or "").strip()
+    except Exception:
+        return None
+    if not value:
+        return None
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        pass
+    try:
+        when = email.utils.parsedate_to_datetime(value)
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        return max(0.0, (when - (now or dt.datetime.now(dt.timezone.utc))).total_seconds())
+    except (TypeError, ValueError):
+        return None
 
 
 def _error_text(exc):
@@ -297,7 +345,8 @@ def _fetch(url, timeout, method, headers, data, max_bytes, truncate, guard, end)
         raise
     except urllib.error.HTTPError as exc:
         detail = _error_text(exc)
-        raise SourceError(f"HTTP {exc.code}" + (f": {detail}" if detail else ""), status=exc.code) from exc
+        raise SourceError(f"HTTP {exc.code}" + (f": {detail}" if detail else ""), status=exc.code,
+                          retry_after=retry_after(exc.headers) if exc.code == 429 else None) from exc
     except Exception as exc:                       # URLError, timeout: the source did not answer
         raise SourceError(f"{type(exc).__name__}: {exc}", code="source_down") from exc
     if status >= 400:

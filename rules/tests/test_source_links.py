@@ -36,7 +36,7 @@ def test_r23_one_review_finding_lists_the_failures():
     [f] = r23(fx)
     jsonschema.validate(f, FINDING_SCHEMA)
     assert (f["rule_id"], f["severity"], f["layer"]) == ("R23", "review", "reasonableness")
-    assert f["fields"] == ["/tranche_balance/closing"] and f["source_page"] == 2 and f["context"]["page_from"] == "check"
+    assert f["fields"] == ["meta:/source_links"] and f["source_page"] == 2 and f["context"]["page_from"] == "check"
     assert f["context"]["failed"] == 1 and f["context"]["checked"] == 3 and f["context"]["not_listed"] == 0
     assert f["context"]["failures"] == [{"pointer": "/tranche_balance/closing", "page": 2, "stored_value": 15019971.52, "read_back": "15,792,784.34",
                                          "note": "box reads '15,792,784.34', stored value is 15019971.52"}]
@@ -74,12 +74,33 @@ def test_r23_lists_at_most_max_listed_and_says_how_many_it_left_out():
     rule = next(r for r in doc["rules"] if r["id"] == "R23")
     assert rule["params"]["max_listed"] == 20 and rule["severity"] == "review" and rule["fn"] == "source_links_verified"
     [f] = r23(fx, doc)
-    assert f["context"]["failed"] == 2 and len(f["fields"]) == 2 and f["context"]["not_listed"] == 0
+    assert f["context"]["failed"] == 2 and len(f["context"]["failures"]) == 2 and f["context"]["not_listed"] == 0
+    assert f["fields"] == ["meta:/source_links"]
     rule["params"]["max_listed"] = 1
     [f] = r23(fx, doc)
-    assert f["fields"] == ["/tranche_balance/opening"] and len(f["context"]["failures"]) == 1
+    assert f["fields"] == ["meta:/source_links"] and [x["pointer"] for x in f["context"]["failures"]] == ["/tranche_balance/opening"]
     assert f["context"]["failed"] == 2 and f["context"]["not_listed"] == 1 and f["message"].startswith("2 of 3 source links")
     assert f["source_page"] == 2
+
+def test_r23_is_the_same_finding_whichever_links_fail():
+    """Identity across re-runs is (rule_id, fields, identity context keys) (api/app/review.finding_key,
+    worker/validate/adapter._key): a re-extract that changes WHICH links fail must still be the same R23 finding, so
+    the reviewer's decision on it is found again. The failing pointers are in context.failures only."""
+    from worker.validate.adapter import _key
+    one = load("r23-fail.json")
+    [f1] = r23(one)
+    other = load("r23-pass.json")       # a different link fails: the opening balance's, on the closing cell
+    other["sources"]["/tranche_balance/opening"].update(bbox=[1206.42, 582.84, 1264.71, 592.84], read_back="15,019,971.52", verified=False,
+                                                       verify_note="box reads '15,019,971.52', stored value is 15792784.34")
+    [f2] = r23(other)
+    both = load("r23-fail.json"); both["sources"]["/tranche_balance/opening"].update(other["sources"]["/tranche_balance/opening"])
+    [f3] = r23(both)
+    assert [x["pointer"] for x in f1["context"]["failures"]] == ["/tranche_balance/closing"]
+    assert [x["pointer"] for x in f2["context"]["failures"]] == ["/tranche_balance/opening"]
+    assert len(f3["context"]["failures"]) == 2
+    rule = next(r for r in load_rules()["rules"] if r["id"] == "R23")
+    assert f1["fields"] == f2["fields"] == f3["fields"] == rule["fields"] == ["meta:/source_links"]
+    assert _key(f1) == _key(f2) == _key(f3)
 
 def test_r23_runs_in_phase_1_with_the_other_rules_and_does_not_block():
     fx = load("r23-fail.json")

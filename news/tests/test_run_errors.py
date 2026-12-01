@@ -15,7 +15,7 @@ from main import Worker
 from sources import gdelt, net, paid
 from sources.base import PaidSource
 from conftest import UTC, Clock, set_feeds
-from test_lookback_and_gdelt_429 import NoWait, scripted_urlopen
+from test_lookback_and_gdelt_429 import scripted_urlopen
 from test_pipeline import Fake, story
 
 NOW = dt.datetime(2026, 11, 6, 17, 0, tzinfo=UTC)
@@ -66,58 +66,55 @@ def test_the_notice_is_recognised_narrowly():
     assert e.value.code == "other" and not e.value.rate_limited
 
 
-def test_a_notice_with_http_200_waits_and_retries_once(monkeypatch):
+def quick(clock=None):
+    """A GDELT source that never really waits: sleeping moves its own clock."""
+    t = [0.0]
+
+    def sleep(s):
+        t[0] += s
+    return gdelt.Gdelt(pacer=net.Pacer(lambda: t[0]), sleep=sleep, clock=lambda: t[0], env={"NEWS_GDELT_RUN_BUDGET": "600"})
+
+
+def test_a_notice_with_http_200_is_asked_again_and_is_no_error(monkeypatch):
     calls = scripted_urlopen(monkeypatch, [NOTICE, b"{}"])
-    slept = []
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=slept.append)
+    g = quick()
     assert g.fetch('"x"', NOW) == []
-    assert len(calls) == 2 and calls[0] == calls[1] and slept == [gdelt.RETRY_WAIT]
-    assert g.consecutive_429 == 0 and not g.skipped
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert g.rate_limits == 1 and not g.skipped and g.gap == g.min_gap
 
 
-def test_a_notice_twice_is_one_rate_limited_error_and_no_third_request(monkeypatch):
-    calls = scripted_urlopen(monkeypatch, [NOTICE, NOTICE])
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)
+def test_another_plain_text_reply_is_an_ordinary_error_and_is_not_asked_again(monkeypatch):
+    calls = scripted_urlopen(monkeypatch, [QUERY_ERROR, NOTICE, 429, b"{}"])
+    g = quick()
     with pytest.raises(net.SourceError) as e:
         g.fetch('"x"', NOW)
-    assert e.value.code == "rate_limited" and len(calls) == 2 and g.consecutive_429 == 1
+    assert e.value.code == "other" and len(calls) == 1
+    assert g.fetch('"x"', NOW) == [] and len(calls) == 4          # a notice and a 429 count alike: both asked again
+    assert g.rate_limits == 2
 
 
-def test_another_plain_text_reply_is_an_ordinary_error_not_retried_and_resets_the_count(monkeypatch):
-    calls = scripted_urlopen(monkeypatch, [NOTICE, NOTICE, QUERY_ERROR, NOTICE, NOTICE, NOTICE, 429])
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)
-    codes = []
-    for _ in range(4):
-        with pytest.raises(net.SourceError) as e:
-            g.fetch('"x"', NOW)
-        codes.append(e.value.code)
-    assert codes == ["rate_limited", "other", "rate_limited", "rate_limited"]      # a notice and a 429 count alike
-    assert len(calls) == 7 and g.consecutive_429 == 2 and not g.skipped
-
-
-def test_v09_notices_retry_once_each_skip_gdelt_after_three_in_a_row_and_the_run_is_partial(on, monkeypatch):
-    # GDELT asks 4 queries per company. Companies in slug order: the first company's 4 succeed, then the next
-    # company's first three requests each get the notice twice (try + retry); after that nothing more is requested.
-    calls = scripted_urlopen(monkeypatch, [b"{}"] * 4 + [NOTICE] * 6)
-    slept = []
-    r = run(on, [gdelt.Gdelt(limiter=NoWait(), sleep=slept.append)])
-    assert len(calls) == 10                                             # 4 + 3 requests x (try + one retry)
-    assert slept == [gdelt.RETRY_WAIT] * 3
-    skips = [e for e in r["errors"] if e["message"] == gdelt.SKIP_MESSAGE]
-    assert skips == [{"company_slug": None, "source": "gdelt", "message": gdelt.SKIP_MESSAGE, "code": "rate_limited"}]
-    per_request = [e for e in r["errors"] if e["company_slug"]]
-    assert len(per_request) == 3 and len(r["errors"]) == 4
-    assert {e["code"] for e in r["errors"]} == {"rate_limited"}
-    assert all(e["message"].startswith("GDELT: Please limit requests") for e in per_request)    # message unchanged
+def test_v09_notices_past_the_budget_skip_gdelt_and_name_only_the_companies_not_searched(on, monkeypatch):
+    # GDELT asks 4 queries per company. Companies in slug order: the first company's 4 are answered, then GDELT only
+    # sends the notice. The run keeps asking, more slowly, until its time for GDELT is over, and then stops.
+    calls = scripted_urlopen(monkeypatch, [b"{}"] * 4 + [NOTICE] * 200)
+    g = quick()
+    r = run(on, [g])
+    assert 4 < len(calls) < 100 and g.skipped and g.spent <= g.budget == 600
+    assert len(r["errors"]) == 9 and {e["code"] for e in r["errors"]} == {"rate_limited"}
+    assert {e["message"] for e in r["errors"]} == {gdelt.SKIP_MESSAGE}
+    slugs = [e["company_slug"] for e in r["errors"]]
+    assert len(set(slugs)) == 9 and "dynamic-capital" not in slugs and None not in slugs
     assert r["status"] == "partial"                                     # not failed: the first company was searched
-    assert r["stats"]["calls"] == {"gdelt": 7}
+    assert r["stats"]["calls"] == {"gdelt": 5}                          # the 4 answered and the one never answered
 
 
-def test_notices_from_the_first_request_on_stop_after_six_requests(on, monkeypatch):
-    calls = scripted_urlopen(monkeypatch, [NOTICE] * 6)
-    r = run(on, [gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)])
-    assert len(calls) == 6 and r["status"] == "failed"                  # nothing at all was searched
-    assert [e["code"] for e in r["errors"]] == ["rate_limited"] * 4
+def test_notices_from_the_first_request_on_end_the_run_failed_at_the_budget(on, monkeypatch):
+    calls = scripted_urlopen(monkeypatch, [NOTICE] * 200)
+    g = quick()
+    r = run(on, [g])
+    assert len(calls) < 100 and r["status"] == "failed"                  # nothing at all was searched
+    assert [e["code"] for e in r["errors"]] == ["rate_limited"] * 10    # one for each company
+    assert g.spent <= 600
 
 
 # --- a test per code ----------------------------------------------------------------------------------------------
@@ -155,7 +152,7 @@ def test_rate_limited_http_429_from_any_source(on):
                                      ConnectionResetError("reset"), 500, 503])
 def test_source_down_timeouts_connection_failures_and_5xx(on, monkeypatch, failure):
     scripted_urlopen(monkeypatch, [failure] * 40)
-    r = run(on, [gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)], only="tlfc")
+    r = run(on, [gdelt.Gdelt(sleep=lambda s: None)], only="tlfc")
     assert r["status"] == "failed" and r["errors"]
     assert {e["code"] for e in r["errors"]} == {"source_down"}
 

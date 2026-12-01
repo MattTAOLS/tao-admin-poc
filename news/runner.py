@@ -310,6 +310,7 @@ class Run:
             for q in queries:
                 if getattr(src, "skipped", False):
                     complete = False
+                    self.skip_note(slug, src)
                     break
                 if used.get(src.name, 0) + self.stats["calls"].get(src.name, 0) >= cap:
                     self.stats["capped"].append(src.name)
@@ -321,6 +322,7 @@ class Run:
                     items = src.fetch(q, self.started, None if getattr(src, "ignore_window", False) else window)
                 except SourceSkipped:
                     complete = False
+                    self.skip_note(slug, src)
                     break
                 except Exception as exc:
                     complete = False
@@ -337,6 +339,12 @@ class Run:
             if complete and src.name in first:
                 self.stats["first_search"].setdefault(src.name, []).append(slug)
         return found
+
+    def skip_note(self, slug, src):
+        """A source that gave up for the rest of the run (GDELT past its time budget): one error for each company it
+        did not finish, so the run says which companies were not searched, and none for the ones it did."""
+        self.err(slug, src.name, getattr(src, "SKIP_MESSAGE", None) or "source skipped",
+                 getattr(src, "SKIP_CODE", "other"))
 
     @staticmethod
     def pool(found, it, src):
@@ -509,6 +517,9 @@ def execute(eng, run_id, sources, now=store.utcnow, pre_errors=(), checker=None,
     log.info("news run %s started: %d companies, sources %s, check %s", run_id, len(companies),
              [s.name for s in sources], getattr(run.checker, "mode", "?"))
     run.recheck_rows(("pending",), by_slug)
+    for s in sources:                   # a paced source learns the size of the run (its time budget) and the heartbeat
+        if hasattr(s, "begin"):
+            s.begin(companies=len(companies), beat=run.beat)
     for company in companies:
         # The long first-search window, per source, until that source has completed one for this company (L8).
         first = {s.name for s in sources if (company["slug"], s.name) not in searched}

@@ -42,7 +42,7 @@ def for_run(feed_sources, env=os.environ, paid=()):
     out, errors = [], []
     for name in feed_sources:
         if name in KNOWN:
-            out.append(KNOWN[name]())
+            out.append(gdelt.Gdelt(env=env) if name == "gdelt" else KNOWN[name]())
         elif name not in paid_mod.PROVIDERS and name not in ("brave_news", "brave_web"):
             errors.append({"company_slug": None, "source": str(name), "message": "unknown source in company_feeds",
                            "code": "other"})
