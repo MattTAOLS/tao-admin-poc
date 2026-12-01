@@ -22,9 +22,22 @@ export function roleHeaders(): Record<string, string> {
 }
 export const callerHeaders = roleHeaders
 
+/** One entry of a 422's `errors[]`: field detail, an open object in the contract (Error.errors). */
+export type ApiErrorDetail = Record<string, unknown>
+/** What api() and apiBlob() throw: an Error with the API's `code`, the HTTP `status`, and a 422's `errors[]` when the
+ * body carries one (absent otherwise), so a page can mark the failing rows. */
+export type ApiError = Error & { code: string; status: number; errors?: ApiErrorDetail[] }
+/** Narrows a caught value: `catch (e) { if (isApiError(e) && e.errors) ... }`. */
+export const isApiError = (e: unknown): e is ApiError =>
+  e instanceof Error && typeof (e as ApiError).code === 'string' && typeof (e as ApiError).status === 'number'
+
 async function fail(res: Response): Promise<never> {
-  const err = await res.json().catch(() => ({ code: 'http_' + res.status, message: res.statusText }))
-  throw Object.assign(new Error(err.message), { code: err.code, status: res.status })
+  const fallback = { code: 'http_' + res.status, message: res.statusText }
+  const body: unknown = await res.json().catch(() => null)
+  const err = (body && typeof body === 'object' ? body : fallback) as { code?: string; message?: string; errors?: unknown }
+  const out: ApiError = Object.assign(new Error(err.message ?? fallback.message), { code: err.code ?? fallback.code, status: res.status })
+  if (Array.isArray(err.errors)) out.errors = err.errors.filter((x): x is ApiErrorDetail => !!x && typeof x === 'object')
+  throw out
 }
 
 /** Every call carries X-Role (and X-Partner for partner roles), and X-User when signed in as a user. The API, not the
