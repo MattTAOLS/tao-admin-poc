@@ -2046,3 +2046,13 @@ Changed (`docker-compose.yml`, `docker-compose.prod.yml`): the API runs under `i
 
 Still open: the cause of the crash (request to Data & API). A request in flight when the process dies fails; the
 browser shows its usual load error until the next request.
+
+## 2026-12-01 — Lead (as Extraction): `test_m5_move_trust_printed_change[TLFC_LP-202607]` fixed
+
+The test was wrong, the reading was right. TLFC LP prints the contract decrease with no sign ("CONTRACT TOTALS
+3,036 156 2,880", page 3; 152, 127, 137 and 156 for Apr to Jul 2026). The other 28 MOVE Trust samples print it
+negative (TLFC Loans in brackets). `change_reported` is the figure as printed, `change_abs` carries the real sign,
+and rule R06 already closes the count with either sign. The test now states the printed sign per report and checks
+the source link was read back. Comment in `rules/checks.py` R06 corrected; no behaviour changed.
+
+Checks: extraction suite with `EXTRACT_ALL=1` 669 passed, 44 skipped; rules 252 passed; contracts pass.

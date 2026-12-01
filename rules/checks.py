@@ -292,8 +292,9 @@ def tranche_rollforward(rule, ex, ctx, tol):
 def contracts_rollforward(rule, ex, ctx, tol):
     """The report's own printed change on the Contract Totals row (contracts.change_reported, as printed) closes the
     count: opening − change = closing (F-PIL prints a decrease as a positive number) or opening + change = closing
-    (MOVE Trust prints it negative), exactly. change_abs is NOT used for this when the printed figure is there: every
-    extraction engine derives change_abs = closing − opening, so opening + change_abs = closing cannot fail. An object
+    (most MOVE Trust reports print it negative; TLFC LP prints it with no sign), exactly. change_abs is NOT used for
+    this when the printed figure is there: every extraction engine derives change_abs = closing − opening, so
+    opening + change_abs = closing cannot fail. An object
     without change_reported (the published reference objects, a layout that prints no change column) falls back to
     change_abs, which still catches an edited opening or closing. Each top_movers row closes the same way; the
     movers' decreases cannot exceed the deal's net decrease."""
