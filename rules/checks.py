@@ -887,5 +887,8 @@ def source_links_verified(rule, ex, ctx, tol):
                  "read_back": s.get("read_back"), "note": s.get("verify_note")} for p, s in listed]
     p0, s0 = failed[0]
     first = f"{p0} on page {s0.get('page')}" + (f" ({s0['verify_note']})" if s0.get("verify_note") else "")
-    return [finding(rule, _uid(ex), fields=[p for p, _ in listed], source_page=s0.get("page"),
+    # fields stay the rule's declared field (meta:/source_links) whatever fails: a finding's identity across re-runs is
+    # (rule_id, fields, identity context keys), so the set of failing links must not be part of it. The failing
+    # pointers are in context.failures.
+    return [finding(rule, _uid(ex), source_page=s0.get("page"),
                     context={"failed": len(failed), "checked": checked, "first": first, "failures": failures, "not_listed": len(failed) - len(listed)})]
