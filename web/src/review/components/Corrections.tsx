@@ -7,7 +7,7 @@ import {
 } from '@/design/components'
 import { access, errorText, reviewApi } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
-import { DealLabelsContext, useDealLabelNames, useDealLabels } from '../lib/dealLabels'
+import { DealLabelsContext, useDealLabelsLoad, useDealLabels, useDealLabelsSettled } from '../lib/dealLabels'
 import { ruleTitle } from '../lib/rules'
 import { formatDateTime, formatMessage, reviewerContext } from '../lib/format'
 import { findingBoxes, findingPointers, focusBox, getPointer } from '../lib/provenance'
@@ -66,9 +66,12 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   const cL = useLoad(() => reviewApi.uploadCorrections(upload.id).catch(() => [] as Correction[]), [upload.id, open], own)
   // The deal's row and column names: the review page's (context) when it passed its data, else fetched with the
   // rest each time the dialog opens. Undefined while loading or after a failure; the built-in names show then.
+  // The value list stays in its skeleton until the names request has settled, so no name is shown and then swapped.
   const pageNames = useDealLabels()
-  const ownNames = useDealLabelNames(upload.deal_slug, own, open)
-  const labelNames = data ? pageNames : ownNames
+  const pageSettled = useDealLabelsSettled()
+  const ownLabels = useDealLabelsLoad(upload.deal_slug, own, open)
+  const labelNames = data ? pageNames : ownLabels.names
+  const labelsSettled = data ? pageSettled : ownLabels.settled
   const ex = data ? data.ex : exL.data
   const findings = (data ? data.findings : fL.data) ?? []
   const editsRaw = data ? data.edits : eL.data
@@ -172,7 +175,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
       <div className="rv-dialog-body">
         {pending && <p className="rv-banner rv-banner--warn" role="note"><b>A correction is already waiting in the approval queue.</b>{' '}
           Approve or reject it first. <Link to={correctionPath(upload.id, pending)} onClick={onClose}>Open it</Link></p>}
-        {!ex ? (exL.error ? <div className="rv-dialog-error" role="alert">{errorText(exL.error)}</div> : <div aria-busy="true"><SkeletonBlock lines={3} /></div>) : <>
+        {!ex && exL.error ? <div className="rv-dialog-error" role="alert">{errorText(exL.error)}</div>
+          : !ex || !labelsSettled ? <div aria-busy="true" data-testid="values-loading"><SkeletonBlock lines={3} /></div> : <>
           {parsed.length > 0 && (
             <div className="rv-scroll" ref={tableRef}>
               <table className="ds-table ds-table--compact" aria-label="Values to correct">
