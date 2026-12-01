@@ -13,8 +13,9 @@ const ex = extractionFx as unknown as Extraction
 
 describe('rule titles from contracts/rules.yaml', () => {
   it('reads every rule id with its title', () => {
-    expect(Object.keys(RULE_TITLES)).toHaveLength(23)
+    expect(Object.keys(RULE_TITLES)).toHaveLength(24)
     expect(RULE_TITLES.R23).toBe('Source links verified')
+    expect(RULE_TITLES.R24).toBe('Income parts add up to interest')
     expect(RULE_TITLES.R05).toBe('Tranche balance roll-forward')
     expect(RULE_TITLES.R14).toBe('Covenant thresholds equal the master record')
   })

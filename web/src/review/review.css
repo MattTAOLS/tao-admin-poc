@@ -161,9 +161,20 @@
 /* Tester decision 2: a part of the row above it (Interest and its parts), and the Roll-forward income column group. */
 .rv-kv__row--part .rv-kv__label { padding-left: 14px; }
 .rv-kv__of { color: var(--muted); }
-.rv-grouped .rv-colgroup th, .rv-grouped .rv-colgroup td { position: static; padding-bottom: 2px; border-bottom: 0; }
-.rv-grouped .rv-colgroup__name { text-align: center; color: var(--indigo); }
-.rv-grouped .rv-colgroup__edge { border-left: 2px solid var(--border); }
+/* Wave G: the row tables of Extracted values (Roll-forward by month on a Leases deal measured 1,784 px in a 1440 px
+   window). Less width with every column kept: a header may wrap (a group's name stays on one line), cells and the
+   Edit control are tighter. A number and its Edit control still share one line (the rule above). */
+.rv-rowtable .ds-table th, .rv-rowtable .ds-table th.ds-num { white-space: normal; text-wrap: balance; vertical-align: bottom; padding-left: 8px; padding-right: 8px; }
+.rv-rowtable .ds-table th.ds-table__group { white-space: nowrap; }
+.rv-rowtable .ds-table td { padding-left: 8px; padding-right: 8px; }
+.rv-rowtable .ds-table td .rv-ev { column-gap: 2px; }
+.rv-rowtable .ds-table td .rv-ev__btn { padding-left: 2px; padding-right: 2px; }
+/* The first column (the period) stays in view when the table still scrolls sideways. The cell above it in a group
+   header row spans several columns and is left alone. */
+.rv-rowtable--pin .ds-table thead tr:not(.ds-table__groups) > th:first-child,
+.rv-rowtable--pin .ds-table tbody tr.ds-row > td:first-child { position: sticky; left: 0; background: var(--card); box-shadow: 1px 0 0 var(--border-table); }
+.rv-rowtable--pin .ds-table thead tr:not(.ds-table__groups) > th:first-child { z-index: 2; }
+.rv-rowtable--pin .ds-table tbody tr.ds-row:hover > td:first-child { background: color-mix(in srgb, var(--lav) 55%, var(--card)); }
 /* W5: the published report's Extracted values inside Correct a value. */
 .rv-pickpanel { max-height: 52vh; overflow: auto; border: 1px solid var(--border-card); border-radius: var(--r-control); }
 .rv-ev__marker { position: relative; display: inline-flex; border-radius: var(--r-chip); }

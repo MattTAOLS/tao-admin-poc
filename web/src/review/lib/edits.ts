@@ -2,7 +2,7 @@
  * Edits are stored beside the extraction, which is not rewritten, so the page lays the edits over the extracted values
  * for display. Display only: the API applies the edits and re-runs the rules. */
 import { formatCurrency, formatNumber } from '@/design/components'
-import { getPointer } from './provenance'
+import { findingPointers, getPointer } from './provenance'
 import { pointerLabel } from './corrections'
 import { count, covenantValue, money, pct, ratio } from './format'
 import type { Correction, Extraction, Finding, ValueEdit } from './types'
@@ -123,7 +123,7 @@ const touches = (field: string, ptr: string) => field === ptr || ptr.startsWith(
 export function rulesReading(findings: Finding[] | undefined, ptr: string): string[] {
   const ids = new Set<string>()
   for (const f of findings ?? []) {
-    if ([...(f.fields ?? []), ...(f.targets ?? [])].some(x => x.startsWith('/') && touches(x, ptr))) ids.add(f.rule_id)
+    if ([...findingPointers(f), ...(f.targets ?? [])].some(x => x.startsWith('/') && touches(x, ptr))) ids.add(f.rule_id)
   }
   return [...ids].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))
 }

@@ -151,6 +151,37 @@ const showReview = () => renderPage(<ReviewPage />, { path: `/admin/uploads/queu
 const balances = () => document.getElementById('rv-sec-balances')!.closest('section') as HTMLElement
 const kvLabels = () => [...balances().querySelectorAll('.rv-kv__label')].map(e => e.textContent)
 
+/** Holds the labels response until the returned function is called; every other request is answered at once. */
+function gateLabels(handlers: Handler[]) {
+  let release!: () => void
+  const gate = new Promise<void>(r => { release = r })
+  mockApi(handlers)
+  const plain = globalThis.fetch
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), 'http://localhost').pathname.replace(/^.*\/api\/v1/, '')
+    if (!LABELS_PATH.test(path)) return plain(input, init)
+    await gate
+    return new Response(JSON.stringify(DEAL_LABELS), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  }) as typeof fetch
+  return release
+}
+/** The built-in names the deal's labels (OWN) replace, as the page and the dialog would print them. */
+const BUILT_IN = ['NPV adjustment', 'Edit Tranche balance, Closing', 'Correct Tranche balance, Closing', 'Tranche balance · closing']
+/** Records every one of `texts` that is ever in the document (as an element's own text, at the end of a line that
+ * lists names, or as an aria-label), from now until stop(). */
+function watchFor(texts: string[]) {
+  const hit = new Set<string>()
+  const scan = () => {
+    const labels = [...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label') ?? '')
+    const leaves = [...document.querySelectorAll('body *')].filter(e => e.children.length === 0).map(e => e.textContent ?? '')
+    for (const t of texts) if (labels.includes(t) || leaves.some(x => x === t || x.endsWith(': ' + t))) hit.add(t)
+  }
+  const mo = new MutationObserver(scan)
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true })
+  scan()
+  return { stop: () => { scan(); mo.disconnect(); return [...hit] } }
+}
+
 describe('Review page: Extracted values with the deal\'s labels', () => {
   it('rows, aria-labels and the Not shown line use the deal\'s names', async () => {
     setRole('tao_admin')
@@ -169,24 +200,26 @@ describe('Review page: Extracted values with the deal\'s labels', () => {
     expect(screen.getAllByRole('button', { name: /^Edit Covenant .+, Threshold$/ }).length).toBeGreaterThan(0)
   }, 60000)
 
-  it('while the labels load the built-in names show, then the deal\'s', async () => {
+  it('while the labels load the card waits and the rest of the page does not; then the deal\'s names', async () => {
+    // Wave G: the built-in name is never rendered when the labels response overrides it.
     setRole('tao_admin')
-    let release: (() => void) | undefined
-    const gate = new Promise<void>(r => { release = r })
-    mockApi(base)
-    const plain = globalThis.fetch
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const path = new URL(String(input), 'http://localhost').pathname.replace(/^.*\/api\/v1/, '')
-      if (!LABELS_PATH.test(path)) return plain(input, init)
-      await gate
-      return new Response(JSON.stringify(DEAL_LABELS), { status: 200, headers: { 'Content-Type': 'application/json' } })
-    }) as typeof fetch
+    const release = gateLabels(base)
+    const seen = watchFor(BUILT_IN)
     showReview()
-    expect((await screen.findByTestId('hidden-columns')).textContent).toBe('Not shown, no values in any month: NPV adjustment')
-    expect(within(balances()).getByRole('button', { name: 'Edit Tranche balance, Closing' })).toBeTruthy()
-    release!()
+    // The header, the findings and the decision footer are there while the labels request is still open.
+    await screen.findByRole('region', { name: 'Decision' })
+    await screen.findByRole('region', { name: 'block findings' })
+    await screen.findByRole('region', { name: 'Activity' })
+    // The extraction has arrived (the Report card shows its pass), and the Extracted values card is still its skeleton.
+    await screen.findByText(/^Pass \d/)
+    expect(screen.getByTestId('values-loading')).toBeTruthy()
+    expect(document.getElementById('rv-sec-balances')).toBeNull()
+    expect(screen.queryByTestId('hidden-columns')).toBeNull()
+    release()
     await waitFor(() => expect(screen.getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: NPV write-down'), { timeout: 20000 })
     expect(within(balances()).getByRole('button', { name: 'Edit Tranche balance, Closing NPV' })).toBeTruthy()
+    expect(screen.queryByTestId('values-loading')).toBeNull()
+    expect(seen.stop()).toEqual([])
   }, 60000)
 
   it.each([
@@ -245,6 +278,32 @@ describe('Reports library: Correct a value with the deal\'s labels', () => {
 
     await userEvent.click(within(panel).getByRole('button', { name: 'Correct Tranche balance, Closing NPV' }))
     expect(within(dlg).getByRole('textbox', { name: 'New value for Tranche balance · Closing NPV' })).toBeTruthy()
+  }, 120000)
+
+  it('the value list waits for the labels: the built-in name is never rendered when the response overrides it', async () => {
+    setRole('tao_admin')
+    const release = gateLabels([
+      on('GET', /^\/uploads\?status=published/, () => ({ body: [pub] })),
+      on('GET', /^\/uploads\/[^/]+\/extraction/, () => ({ body: extractionFx })),
+      on('GET', /^\/uploads\/[^/]+\/(findings|edits|corrections)$/, () => ({ body: [] })),
+      on('GET', /^\/master\/deals$/, () => ({ body: deals })),
+      on('GET', /^\/master\/programs/, () => ({ body: programs })),
+    ])
+    const seen = watchFor(BUILT_IN)
+    renderPage(<ReportsLibraryPage />)
+    await userEvent.click(await screen.findByRole('button', { name: /^Correct a value of Moneda Capital Corp\./ }))
+    const dlg = await screen.findByRole('dialog', { name: 'Correct a published value' })
+    // The dialog is open with its Reason field; the value list is a skeleton until the labels answer.
+    expect(within(dlg).getByRole('textbox', { name: /Reason/ })).toBeTruthy()
+    await new Promise(r => setTimeout(r, 300))
+    expect(within(dlg).getByTestId('values-loading')).toBeTruthy()
+    expect(within(dlg).queryByTestId('pick-panel')).toBeNull()
+    expect(within(dlg).queryByRole('searchbox')).toBeNull()
+    release()
+    const panel = await within(dlg).findByTestId('pick-panel')
+    expect(within(panel).getByRole('button', { name: 'Correct Tranche balance, Closing NPV' })).toBeTruthy()
+    expect(within(panel).getByTestId('hidden-columns').textContent).toBe('Not shown, no values in any month: NPV write-down')
+    expect(seen.stop()).toEqual([])
   }, 120000)
 
   it('a failed labels request leaves the dialog as it was', async () => {

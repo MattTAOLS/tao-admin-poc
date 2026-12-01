@@ -7,10 +7,10 @@ import {
 } from '@/design/components'
 import { access, errorText, reviewApi } from '../lib/api'
 import { useLoad } from '../lib/useLoad'
-import { DealLabelsContext, useDealLabelNames, useDealLabels } from '../lib/dealLabels'
+import { DealLabelsContext, useDealLabelsLoad, useDealLabels, useDealLabelsSettled } from '../lib/dealLabels'
 import { ruleTitle } from '../lib/rules'
 import { formatDateTime, formatMessage, reviewerContext } from '../lib/format'
-import { findingBoxes, focusBox, getPointer } from '../lib/provenance'
+import { findingBoxes, findingPointers, focusBox, getPointer } from '../lib/provenance'
 import { plannedCorrections } from '../lib/corrections'
 import {
   KIND_HINT, MIN_EDIT_REASON, blockText, changeText, editsByPointer, fmtFor, labelFor, numericCandidates, parseValue, plural, sameNumber,
@@ -66,9 +66,12 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
   const cL = useLoad(() => reviewApi.uploadCorrections(upload.id).catch(() => [] as Correction[]), [upload.id, open], own)
   // The deal's row and column names: the review page's (context) when it passed its data, else fetched with the
   // rest each time the dialog opens. Undefined while loading or after a failure; the built-in names show then.
+  // The value list stays in its skeleton until the names request has settled, so no name is shown and then swapped.
   const pageNames = useDealLabels()
-  const ownNames = useDealLabelNames(upload.deal_slug, own, open)
-  const labelNames = data ? pageNames : ownNames
+  const pageSettled = useDealLabelsSettled()
+  const ownLabels = useDealLabelsLoad(upload.deal_slug, own, open)
+  const labelNames = data ? pageNames : ownLabels.names
+  const labelsSettled = data ? pageSettled : ownLabels.settled
   const ex = data ? data.ex : exL.data
   const findings = (data ? data.findings : fL.data) ?? []
   const editsRaw = data ? data.edits : eL.data
@@ -172,7 +175,8 @@ export function CorrectionDialog({ upload, open, title, initialPointer, onClose,
       <div className="rv-dialog-body">
         {pending && <p className="rv-banner rv-banner--warn" role="note"><b>A correction is already waiting in the approval queue.</b>{' '}
           Approve or reject it first. <Link to={correctionPath(upload.id, pending)} onClick={onClose}>Open it</Link></p>}
-        {!ex ? (exL.error ? <div className="rv-dialog-error" role="alert">{errorText(exL.error)}</div> : <div aria-busy="true"><SkeletonBlock lines={3} /></div>) : <>
+        {!ex && exL.error ? <div className="rv-dialog-error" role="alert">{errorText(exL.error)}</div>
+          : !ex || !labelsSettled ? <div aria-busy="true" data-testid="values-loading"><SkeletonBlock lines={3} /></div> : <>
           {parsed.length > 0 && (
             <div className="rv-scroll" ref={tableRef}>
               <table className="ds-table ds-table--compact" aria-label="Values to correct">
@@ -308,8 +312,8 @@ export function CorrectionReview({ correctionId, uploadId, ex, title, onOpen, on
         <h3 className="rv-section__title">Rules re-run on version {k.version} <span className="rv-muted">· {open.length} open</span></h3>
         {findings.length === 0 ? <p className="rv-allclear">No findings on the corrected values.</p> : findings.map(f => (
           <FindingCard key={f.id} finding={{ ...f, context: reviewerContext(f.context), message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
-            crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, f.fields, f.source_page)} focus={focusBox(ex, f.fields, f.source_page, f.report_value)}
-              onZoom={() => onOpen({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })} /> : undefined}
+            crop={f.source_page != null ? <PageCrop uploadId={uploadId} page={f.source_page} boxes={findingBoxes(ex, findingPointers(f), f.source_page)} focus={focusBox(ex, findingPointers(f), f.source_page, f.report_value)}
+              onZoom={() => onOpen({ page: f.source_page!, boxes: findingBoxes(ex, findingPointers(f), f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })} /> : undefined}
             actions={admin && waiting && f.status === 'open' && f.severity === 'block' ? <>
               <Button size="sm" onClick={() => setResolving({ finding: f, choice: 'restatement' })} aria-label={`Accept as restatement for ${f.rule_id}`}>Accept as restatement</Button>
               <Button size="sm" onClick={() => setResolving({ finding: f, choice: 'acknowledge' })} aria-label={`Acknowledge ${f.rule_id}`}>Acknowledge</Button>

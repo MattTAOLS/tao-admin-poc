@@ -7,10 +7,10 @@ import { usePageHeader } from '@/shell/header'
 import { access, errorText, reviewApi } from './lib/api'
 import { useLoad } from './lib/useLoad'
 import { useMasterNames } from './lib/master'
-import { DealLabelsContext, useDealLabelNames, useDealLabels } from './lib/dealLabels'
+import { DealLabelsContext, DealLabelsSettledContext, useDealLabelsLoad, useDealLabels } from './lib/dealLabels'
 import { ruleTitle } from './lib/rules'
-import { findingBoxes, focusBox, getPointer } from './lib/provenance'
-import { formatDateTime, formatMessage, pct, reviewerContext, text } from './lib/format'
+import { LINKS_RULE, findingBoxes, findingPointers, focusBox, getPointer } from './lib/provenance'
+import { formatDateTime, formatMessage, pct, readableContext, reviewerContext, text } from './lib/format'
 import type { AppUser, Correction, Extraction, Finding, LinkFailure, OverrideChoice, SourceLinks, Thread, ThreadAnchor, Upload, ValueEdit, ValueEditResult } from './lib/types'
 import { PageCrop, PageViewer, type ViewerTarget } from './components/PageImage'
 import { ExtractedValues } from './components/ExtractedValues'
@@ -50,9 +50,10 @@ function Review({ uploadId }: { uploadId: string }) {
   const extraction = useLoad(() => reviewApi.extraction(uploadId), [uploadId])
   const audit = useLoad(() => reviewApi.audit(uploadId), [uploadId], admin)
   const { dealName, programName } = useMasterNames()
-  // Tester decision 1: the deal's own row and column names. Undefined while loading or after a failure, and the
-  // built-in names show; the page never waits for this request and shows no error for it.
-  const labelNames = useDealLabelNames(upload.data?.deal_slug)
+  // Tester decision 1: the deal's own row and column names. Undefined while loading or after a failure (the built-in
+  // names show then, with no error). Only the Extracted values card waits for this request to settle, so a name is
+  // never shown and then swapped; the header, the findings and the decision footer do not wait.
+  const { names: labelNames, settled: labelsSettled } = useDealLabelsLoad(upload.data?.deal_slug)
   const replacesId = upload.data?.replaces_upload_id ?? null
   const replaced = useLoad(() => (replacesId ? reviewApi.upload(replacesId) : Promise.resolve(undefined)), [replacesId])
   // Wave B. A missing route (the API before wave B) reads as "no edits" rather than breaking the page.
@@ -215,7 +216,7 @@ function Review({ uploadId }: { uploadId: string }) {
     return a.pointer ? pointerLabel(ex?.deal, a.pointer, labelNames) : 'a value'
   }
   const mentionUsers = (userList.data && userList.data.length > 0 ? userList.data : peopleFromThreads(threads.data)).filter(x => x.id !== me?.id)
-  const openCrop = (f: Finding) => () => setViewer({ page: f.source_page!, boxes: findingBoxes(ex, f.fields, f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })
+  const openCrop = (f: Finding) => () => setViewer({ page: f.source_page!, boxes: findingBoxes(ex, findingPointers(f), f.source_page), tone: 'finding', caption: `${f.rule_id} · ${ruleTitle(f.rule_id)}` })
 
   // Open findings: the four choices (use ours / use report disabled when the finding has no targets).
   // Resolved use ours / use report: what publishing writes (or wrote).
@@ -257,6 +258,7 @@ function Review({ uploadId }: { uploadId: string }) {
 
   return (
     <DealLabelsContext.Provider value={labelNames}>
+    <DealLabelsSettledContext.Provider value={labelsSettled}>
     <EditProvider value={editCtx}>
     <CommentsProvider value={commentsCtx}>
     <div className="rv-page">
@@ -305,18 +307,19 @@ function Review({ uploadId }: { uploadId: string }) {
             <section key={sev} className="rv-group" aria-label={`${sev} findings`}>
               <div className="rv-group__head"><SeverityPill severity={sev} count={group.length} size="sm" /><span className="rv-muted">{openN} open</span></div>
               {group.map(f => {
-                const boxes = findingBoxes(ex, f.fields, f.source_page)
+                const boxes = findingBoxes(ex, findingPointers(f), f.source_page)
                 // R23 lists its failures as a table (below the message), not as raw JSON in the context list.
                 const failures = f.rule_id === LINKS_RULE ? linkFailures(f) : null
                 // Internal context keys (page_from, pointer) are not listed on the card.
-                const shown = { ...f, context: reviewerContext(failures ? withoutFailures(f.context) : f.context) }
+                // A pointer key and R24's list of parts are named the way the Extracted values panel names them.
+                const shown = { ...f, context: readableContext(reviewerContext(failures ? withoutFailures(f.context) : f.context), p => pointerLabel(ex?.deal, p, labelNames)) }
                 return (
                   <FindingCard key={f.id} finding={{ ...shown, message: formatMessage(f.message) }} ruleTitle={ruleTitle(f.rule_id)}
                     actions={failures && failures.length > 0
                       ? <><LinkFailures ex={ex} failures={failures} total={ex?.meta?.source_links?.failed} onOpen={setViewer} />{cardActions(f)}</>
                       : cardActions(f)}
                     crop={f.source_page != null ? <>
-                      <PageCrop uploadId={uploadId} page={f.source_page} boxes={boxes} focus={focusBox(ex, f.fields, f.source_page, f.report_value)} onZoom={openCrop(f)} />
+                      <PageCrop uploadId={uploadId} page={f.source_page} boxes={boxes} focus={focusBox(ex, findingPointers(f), f.source_page, f.report_value)} onZoom={openCrop(f)} />
                       {/* No field of the finding has a box on this page: say so, so the bare page does not read as "no value". */}
                       {ex && boxes.length === 0 && <p className="rv-cropnote" data-testid="crop-note">{NOT_OUTLINED}</p>}
                     </> : undefined} />
@@ -329,10 +332,10 @@ function Review({ uploadId }: { uploadId: string }) {
 
       {extraction.error && !ex ? (
         <Card title="Extracted values"><StatePanel kind="empty" title="No extraction yet" message={errorText(extraction.error)} /></Card>
-      ) : ex ? (
+      ) : ex && labelsSettled ? (
         <ExtractedValues ex={ex} onOpen={setViewer} />
       ) : (
-        <Card title="Extracted values"><div aria-busy="true"><SkeletonBlock lines={6} /></div></Card>
+        <Card title="Extracted values"><div aria-busy="true" data-testid="values-loading"><SkeletonBlock lines={6} /><span className="ds-visually-hidden">Loading extracted values</span></div></Card>
       )}
 
       {published && <CorrectionsCard upload={u} corrections={corrections.data ?? []} />}
@@ -359,12 +362,13 @@ function Review({ uploadId }: { uploadId: string }) {
     </div>
     </CommentsProvider>
     </EditProvider>
+    </DealLabelsSettledContext.Provider>
     </DealLabelsContext.Provider>
   )
 }
 
-/** Rule R23 "Source links verified" (contracts/rules.yaml). */
-export const LINKS_RULE = 'R23'
+/** Rule R23 "Source links verified" (contracts/rules.yaml); the constant lives in lib/provenance. */
+export { LINKS_RULE }
 export const NOT_OUTLINED = 'Value is on this page, not outlined'
 const n = (v: number) => v.toLocaleString('en-US')
 

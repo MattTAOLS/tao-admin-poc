@@ -76,12 +76,12 @@ describe('Roll-forward: income column group (tester decision 2)', () => {
   it('a visible rule on each side of the group, and the group follows Closing and Contracts', () => {
     show(splitExtraction(ALL_PERIODS))
     const cols = [...headRows()[1].children]
-    const edged = cols.filter(c => c.classList.contains('rv-colgroup__edge')).map(c => c.textContent)
+    const edged = cols.filter(c => c.classList.contains('ds-table__groupedge')).map(c => c.textContent)
     expect(edged).toEqual(['Interest collections', 'Source'])
-    expect(group().classList.contains('rv-colgroup__edge')).toBe(true)
+    expect(group().classList.contains('ds-table__groupedge')).toBe(true)
     expect(group().getAttribute('scope')).toBe('colgroup')
     const body = [...table().querySelectorAll('tbody tr')][0]
-    expect([...body.children].filter(c => c.classList.contains('rv-colgroup__edge'))).toHaveLength(2)
+    expect([...body.children].filter(c => c.classList.contains('ds-table__groupedge'))).toHaveLength(2)
     // Numbers stay right-aligned with tabular numerals.
     expect(body.children[headers().indexOf('Interest collections')].classList.contains('ds-num')).toBe(true)
   })
