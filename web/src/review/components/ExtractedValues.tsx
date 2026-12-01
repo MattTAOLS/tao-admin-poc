@@ -1,4 +1,4 @@
-import { Fragment, memo, useId, useState, type ReactNode } from 'react'
+import { Fragment, memo, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Card, CovenantPill, DataTable, StatusPill, formatPeriod, type Column } from '@/design/components'
 import type { Extraction } from '../lib/types'
 import { getPointer, linkStatus, provenance, rowBox } from '../lib/provenance'
@@ -127,20 +127,29 @@ type Row = Record<string, unknown> & { __i: number }
  * `optional: 'nonzero'` (Roll-forward): shown only when a row holds a value other than zero. Null, absent and 0 all
  * count as empty, because the extraction writes sourced zeros for Charge-off and Upward adjustment on layouts that print
  * one signed adjustment column. A column hidden while a row holds a zero in it is named in a line under the table.
- * `group`: the column belongs to a named column group (Roll-forward: income). A table with a group gets a header row
- * naming it and a rule on each side of it. `when`: the rows the column applies to; other rows show a dash there
+ * `group`: the column belongs to a named column group (Roll-forward: income), passed to DataTable as Column.group: a
+ * header row naming it and a rule on each side of it. `when`: the rows the column applies to; other rows show a dash there
  * and no edit control. */
 type ColSpec = {
   key: string; header: string; fmt: Fmt; numeric?: boolean; className?: string; fmtRow?: (v: unknown, r: Row) => ReactNode
   optional?: boolean | 'flag' | 'nonzero'; group?: string; when?: (r: Row) => boolean
 }
+/** Test id of a column group's header (the `th scope="colgroup" class="ds-table__group"` DataTable draws). */
+export const GROUP_TESTID = 'column-group'
 const has = (v: unknown) => v != null && v !== ''
 const filled = (c: ColSpec, v: unknown) => (c.optional === 'flag' ? v === true : c.optional === 'nonzero' ? has(v) && v !== 0 : has(v))
 
-function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note }: {
-  ex: Extraction; base: string; title: string; cols: ColSpec[]; onOpen: Open; rowName: (r: Row) => string; reverse?: boolean; only?: Only; note?: ReactNode
+/** `pin`: the first column (the row's period) stays in view on the left when the table scrolls sideways. */
+function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note, pin }: {
+  ex: Extraction; base: string; title: string; cols: ColSpec[]; onOpen: Open; rowName: (r: Row) => string; reverse?: boolean; only?: Only; note?: ReactNode; pin?: boolean
 }) {
   const { states } = useEdits()
+  // DataTable takes a group's name as text and has no slot for a test id on the header it draws for it. The e2e suite
+  // and the tests here find that header by data-testid="column-group", so it is set on the element after each render.
+  const wrap = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    wrap.current?.querySelectorAll('th.ds-table__group').forEach(th => th.setAttribute('data-testid', GROUP_TESTID))
+  })
   const list = getPointer(ex.deal, base)
   if (!Array.isArray(list) || list.length === 0) return <p className="rv-muted">No {title.toLowerCase()} in this extraction.</p>
   let rows: Row[] = list.map((r, i) => ({ ...(r as Record<string, unknown>), __i: i }))
@@ -156,7 +165,7 @@ function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note 
     if (rows.length === 0) return null
   }
   const columns: Column<Row>[] = [
-    ...shown.map(c => ({ key: c.key, header: c.header, numeric: c.numeric, render: (r: Row) => {
+    ...shown.map(c => ({ key: c.key, header: c.header, numeric: c.numeric, group: c.group, render: (r: Row) => {
       const fmt: Fmt = c.fmtRow ? v => c.fmtRow!(v, r) : c.fmt
       if (c.when && !c.when(r)) return <span className="rv-muted">—</span>
       return c.numeric
@@ -166,37 +175,13 @@ function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note 
     { key: '__src', header: 'Source', align: 'right' as const, render: (r: Row) => <SourceRef ex={ex} pointer={`${base}/${r.__i}`} label={`${title}, ${rowName(r)}`} onOpen={onOpen} /> },
     { key: '__c', header: 'Comments', align: 'right' as const, render: (r: Row) => <CommentButton anchor={{ pointer: `${base}/${r.__i}` }} label={`${title}, ${rowName(r)}`} rows compact /> },
   ]
-  // A table with a column group is written out here, because DataTable has one header row. Same classes, same cells.
-  const groups = shown.map(c => c.group)
-  const grouped = groups.some(Boolean)
-  // A rule before the first column of a group and before the first column after it.
-  const edge = (n: number) => n > 0 && groups[n] !== groups[n - 1]
-  const cls = (c: Column<Row>, n: number) => [c.numeric || c.align === 'right' ? 'ds-num' : '', edge(n) ? 'rv-colgroup__edge' : ''].filter(Boolean).join(' ') || undefined
-  const spans: { group?: string; span: number; at: number }[] = []
-  columns.forEach((_, n) => {
-    const last = spans[spans.length - 1]
-    if (last && last.group === groups[n]) last.span++; else spans.push({ group: groups[n], span: 1, at: n })
-  })
+  // A column group (Roll-forward: income) is DataTable's own: one spanning header in a row above the column headers,
+  // a rule on each side of the group, the whole header sticky.
   return (
     <>
-      {grouped ? (
-        <div className="rv-scroll">
-          <table className="ds-table ds-table--compact rv-grouped">
-            <caption className="ds-visually-hidden">{title}</caption>
-            <thead>
-              <tr className="rv-colgroup">
-                {spans.map(s => s.group
-                  ? <th key={s.at} scope="colgroup" colSpan={s.span} className="rv-colgroup__name rv-colgroup__edge" data-testid="column-group">{s.group}</th>
-                  : <td key={s.at} colSpan={s.span} className={edge(s.at) ? 'rv-colgroup__edge' : undefined} />)}
-              </tr>
-              <tr>{columns.map((c, n) => <th key={c.key} scope="col" className={cls(c, n)}>{c.header}</th>)}</tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => <tr key={r.__i} className="ds-row">{columns.map((c, n) => <td key={c.key} className={cls(c, n)}>{c.render!(r, i)}</td>)}</tr>)}
-            </tbody>
-          </table>
-        </div>
-      ) : <div className="rv-scroll"><DataTable<Row> caption={title} captionHidden columns={columns} rows={rows} rowKey={r => String(r.__i)} density="compact" /></div>}
+      <div ref={wrap} className={pin ? 'rv-scroll rv-rowtable rv-rowtable--pin' : 'rv-scroll rv-rowtable'}>
+        <DataTable<Row> caption={title} captionHidden columns={columns} rows={rows} rowKey={r => String(r.__i)} density="compact" />
+      </div>
       {note}
       {hidden.length > 0 && <p className="rv-hint rv-tablenote" data-testid="hidden-columns">Not shown, no values in any month: {hidden.map(c => c.header).join(', ')}</p>}
     </>
@@ -315,7 +300,7 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
     },
     history: {
       title: 'Roll-forward by month', sub: 'Earlier months come from the last publication when this upload does not print them',
-      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/period_history" title="Roll-forward by month" rowName={r => period(r.period) as string} reverse note={incomeNote} cols={[
+      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/period_history" title="Roll-forward by month" rowName={r => period(r.period) as string} reverse pin note={incomeNote} cols={[
         { key: 'period', header: L.rollforward.period, fmt: period },
         { key: 'opening_balance', header: L.rollforward.opening_balance, fmt: money, numeric: true },
         { key: 'principal', header: L.rollforward.principal, fmt: money, numeric: true },
@@ -348,7 +333,7 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
     },
     aging: {
       title: 'Aging', sub: pg('aging_summary'),
-      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/aging_history" title="Aging" rowName={r => period(r.period) as string} cols={[
+      node: <RowTable ex={ex} onOpen={onOpen} only={only} base="/aging_history" title="Aging" rowName={r => period(r.period) as string} pin cols={[
         { key: 'period', header: L.aging.period, fmt: period },
         { key: 'current_0_30', header: L.aging.current_0_30, fmt: money, numeric: true },
         { key: 'days_31_60', header: L.aging.days_31_60, fmt: money, numeric: true },
@@ -406,7 +391,7 @@ export const ExtractedValues = memo(function ExtractedValues({ ex, onOpen, only 
             { key: 'vintage', header: L.ratios.vintage, fmt: text },
           ]} />
           <div className="rv-gap" />
-          <RowTable ex={ex} onOpen={onOpen} only={only} base="/ratio_history" title="Ratio history" rowName={r => text(r.month) as string} reverse cols={[
+          <RowTable ex={ex} onOpen={onOpen} only={only} base="/ratio_history" title="Ratio history" rowName={r => text(r.month) as string} reverse pin cols={[
             { key: 'month', header: L.ratio_history.month, fmt: text },
             { key: 'delinquency_ratio_pct', header: L.ratio_history.delinquency_ratio_pct, fmt: pct, numeric: true, optional: true },
             { key: 'monthly_delinquency_ratio_pct', header: L.ratio_history.monthly_delinquency_ratio_pct, fmt: pct, numeric: true, optional: true },
