@@ -216,3 +216,4 @@ section:first-child > .adm-group { border-top: 0; }
 .adm-labels__table td { padding: 5px 10px; vertical-align: middle; }
 .adm-labels__table tbody tr:last-child > * { border-bottom: 0; }
 .adm-labels__table .ds-input { width: 100%; }
+.adm-labels__hint { display: block; margin-top: 2px; }

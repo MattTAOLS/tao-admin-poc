@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Button, Dialog, Field, Input, SkeletonBlock, StatusPill, Textarea, useToast } from '@/design/components'
+import { isApiError } from '@/shell/api'
 import { adminApi, type ApiError, type Deal } from './data'
 import { useResource } from './hooks'
 import {
-  CATALOGUE, SOURCE_TEXT, changedLabels, draftOf, groupRows, isChanged, labelError, labelRows, matchesFilter,
+  CATALOGUE, SOURCE_TEXT, changedLabels, draftOf, groupRows, isChanged, labelError, labelRows, longLabelHint, matchesFilter, rowErrors,
   type DealLabels, type Drafts, type LabelRow,
 } from './labels'
 import { MIN_REASON } from './MasterDialogs'
@@ -26,6 +27,8 @@ export function DealLabelsDialog({ deal, canEdit, onClose }: { deal: Deal; canEd
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string>()
+  /** The API's message per row it refused, by key (a 422's `errors[]`, else the keys its message names). */
+  const [apiErrors, setApiErrors] = useState<Record<string, string>>({})
   const [savedNote, setSavedNote] = useState<string>()
   const { toast } = useToast()
 
@@ -37,10 +40,9 @@ export function DealLabelsDialog({ deal, canEdit, onClose }: { deal: Deal; canEd
   const reasonError = reason.trim().length < MIN_REASON ? `Required, at least ${MIN_REASON} characters.` : undefined
   const filtering = filter.trim() !== ''
   const shownGroups = groups.map(g => ({ ...g, shown: g.rows.filter(r => matchesFilter(r, filter, drafts[r.key])) })).filter(g => g.shown.length > 0)
-  /** The API's 422 names the key it refused; the message is shown on that row too. */
-  const apiRowError = (r: LabelRow) => (error && r.key in changes && error.includes(r.key) ? error : undefined)
+  const apiRowError = (r: LabelRow) => (r.key in changes ? apiErrors[r.key] : undefined)
 
-  const setDraft = (r: LabelRow, text: string) => { setSavedNote(undefined); setError(undefined); setDrafts(d => ({ ...d, [r.key]: text })) }
+  const setDraft = (r: LabelRow, text: string) => { setSavedNote(undefined); setError(undefined); setApiErrors({}); setDrafts(d => ({ ...d, [r.key]: text })) }
   const toggle = (group: string) => setOpen(o => { const n = new Set(o); if (n.has(group)) n.delete(group); else n.add(group); return n })
 
   const submit = async () => {
@@ -52,7 +54,7 @@ export function DealLabelsDialog({ deal, canEdit, onClose }: { deal: Deal; canEd
       return
     }
     if (reasonError) { setError(undefined); return }
-    setBusy(true); setError(undefined)
+    setBusy(true); setError(undefined); setApiErrors({})
     try {
       const next = await adminApi.putDealLabels(deal.slug, { labels: changes, reason: reason.trim() })
       const note = `${plural(changeCount, 'name', 'names')} changed.`
@@ -61,8 +63,10 @@ export function DealLabelsDialog({ deal, canEdit, onClose }: { deal: Deal; canEd
     } catch (e) {
       const err = e as ApiError
       setError(errorText(err))
-      // Open the group of a row the API named, so its message can be seen.
-      setOpen(o => new Set([...o, ...rows.filter(r => r.key in changes && (err.message ?? '').includes(r.key)).map(r => r.group)]))
+      const failed = rowErrors({ message: err.message, errors: isApiError(e) ? e.errors : undefined }, Object.keys(changes))
+      setApiErrors(failed)
+      // Open the group of every row the API refused, so its message can be seen.
+      setOpen(o => new Set([...o, ...rows.filter(r => r.key in failed).map(r => r.group)]))
     } finally { setBusy(false) }
   }
 
@@ -131,14 +135,17 @@ export function DealLabelsDialog({ deal, canEdit, onClose }: { deal: Deal; canEd
                         const changedRow = isChanged(r, drafts)
                         const rowError = (changedRow ? labelError(text) : undefined) ?? apiRowError(r)
                         const errId = `adm-label-err-${r.key}`
+                        const hint = changedRow && !rowError ? longLabelHint(text) : undefined
+                        const hintId = `adm-label-hint-${r.key}`
                         return (
                           <tr key={r.key} data-key={r.key}>
                             <th scope="row" className="adm-labels__std">{r.standard}<br /><span className="adm-muted">{SOURCE_TEXT[r.source]}</span></th>
                             <td>
                               <Input value={text} placeholder={r.standard} disabled={!canEdit || busy} aria-label={`Name for ${r.standard} (${r.group})`}
-                                aria-invalid={rowError ? true : undefined} aria-describedby={rowError ? errId : undefined}
+                                aria-invalid={rowError ? true : undefined} aria-describedby={rowError ? errId : hint ? hintId : undefined}
                                 onChange={ev => setDraft(r, ev.target.value)} />
                               {rowError && <span className="ds-field__error" id={errId} role="alert">{rowError}</span>}
+                              {hint && <span className="adm-hint adm-labels__hint" id={hintId}>{hint}</span>}
                             </td>
                             <td className="adm-nowrap">
                               {changedRow ? <StatusPill tone="blue" size="sm">{text === '' ? 'Reset to standard' : 'Changed'}</StatusPill>
