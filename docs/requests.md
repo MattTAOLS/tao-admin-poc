@@ -727,3 +727,16 @@ The Lead reads this at every merge.
   the income group, Correct a value on the page.
 - 2026-11-30 — Lead to UI-Partner (wave F): the Balance history table shows the charge-off column whenever a row
   holds a value, zero included; the review Roll-forward hides a column with no non-zero month. Use the same rule.
+- 2026-12-01 — Lead to Data & API (wave F e2e): the API process died once in six full e2e runs with
+  `malloc_consolidate(): invalid chunk size` (native heap corruption, no Python traceback), while step 10a was
+  loading a Review report. Under `uvicorn --reload` the child was not restarted and every later request timed out
+  until the container was recreated. `api/app/pdf.py` already serialises PDFium calls with `PDFIUM_LOCK`; check
+  whether PDFium objects (page, bitmap) are released outside the lock by the garbage collector, and close them
+  inside it. Also say what restarts the API in `docker-compose.prod.yml` if the process dies.
+- 2026-12-01 — Lead to UI-Admin (wave F e2e): on Profile, a notification checkbox clicked before the saved
+  preferences arrive is overwritten when they land (seen once in `14-hold-and-notify.spec.ts` step 14c; the spec
+  now waits for the page to finish loading). Disable the checkboxes until the preferences have loaded.
+- 2026-12-01 — Lead to UI-Partner (wave F e2e): at 1440 px the investor's Balance history table scrolls sideways
+  and the income group starts off screen (`docs/demo/15-label-on-partner-page.png`). Balances shows "Adjustment to
+  portfolio (−) $0" where the review screen shows $0.01 for the same value (whole-dollar rounding on the partner
+  page); say if cents are wanted there.

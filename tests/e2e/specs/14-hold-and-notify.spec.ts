@@ -361,6 +361,8 @@ test('step 14c: partner notifications on: who becomes addable, who stays locked;
   await signInAsUser(page, USERS.alvarez)
   await page.goto('/investor/settings/profile')
   await expect(pageTitle(page)).toHaveText('Profile')
+  // The saved preferences arrive after the page title: a click before they land is overwritten (seen 2026-12-01).
+  await page.waitForLoadState('networkidle')
   await page.getByRole('checkbox', { name: 'Report published: in the portal', exact: true }).uncheck()
   await page.getByRole('button', { name: 'Save preferences' }).click()
   await expect.poll(async () => ((await alvarez.get('/me/notification-prefs')).body as any[]).find(x => x.kind === 'report_published')?.in_app).toBe(false)

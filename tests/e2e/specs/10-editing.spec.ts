@@ -69,7 +69,7 @@ test('step 10a: admin edits an extracted value in review, the rules re-run, reve
   await signInAs(page, 'tao_analyst')
   await page.goto(`/admin/uploads/queue/${u.id}`)
   await expect(page.getByText('Extracted values').first()).toBeVisible()
-  await expect(page.getByRole('button', { name: `Edit ${e.raise.label}` })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: `Edit ${e.raise.label}`, exact: true })).toHaveCount(0)
   await expect(page.locator('button.rv-ev__btn')).toHaveCount(0)
   expect((await analyst.post(`/uploads/${u.id}/edits`, { pointer: e.keep.pointer, value: interest + 1, reason: 'analyst tries an edit' })).status).toBe(403)
 
@@ -77,8 +77,8 @@ test('step 10a: admin edits an extracted value in review, the rules re-run, reve
   await switchRole(page, 'tao_admin')
   await openReview(page, u.id)
   const decision = page.getByRole('region', { name: 'Decision' })
-  await page.getByRole('button', { name: `Edit ${e.raise.label}` }).click()
-  let dlg = page.getByRole('dialog', { name: `Edit ${e.raise.label}` })
+  await page.getByRole('button', { name: `Edit ${e.raise.label}`, exact: true }).click()
+  let dlg = page.getByRole('dialog', { name: `Edit ${e.raise.label}`, exact: true })
   await dlg.getByLabel(/^New value/).fill((closing + e.raise.delta).toFixed(2))
   await dlg.getByLabel(/^Reason/).fill(e.reason)
   await expect(dlg.getByTestId('edit-change')).toBeVisible()
@@ -95,8 +95,8 @@ test('step 10a: admin edits an extracted value in review, the rules re-run, reve
   expect((await openBlocks(u.id)).map(f => f.rule_id)).toContain('R05')
 
   // Revert: the original is back, the rules re-run and R05 closes.
-  await page.getByRole('button', { name: `Revert ${e.raise.label}` }).click()
-  dlg = page.getByRole('dialog', { name: `Revert ${e.raise.label}` })
+  await page.getByRole('button', { name: `Revert ${e.raise.label}`, exact: true }).click()
+  dlg = page.getByRole('dialog', { name: `Revert ${e.raise.label}`, exact: true })
   await dlg.getByLabel(/^Reason/).fill(e.revertReason)
   await dlg.getByRole('button', { name: 'Revert and re-run rules' }).click()
   await expect(dlg).toBeHidden()
@@ -105,8 +105,8 @@ test('step 10a: admin edits an extracted value in review, the rules re-run, reve
   expect(await openBlocks(u.id)).toEqual([])
 
   // Edit again: interest, which no block rule reads.
-  await page.getByRole('button', { name: `Edit ${e.keep.label}` }).click()
-  dlg = page.getByRole('dialog', { name: `Edit ${e.keep.label}` })
+  await page.getByRole('button', { name: `Edit ${e.keep.label}`, exact: true }).click()
+  dlg = page.getByRole('dialog', { name: `Edit ${e.keep.label}`, exact: true })
   await dlg.getByLabel(/^New value/).fill((interest + e.keep.delta).toFixed(2))
   await dlg.getByLabel(/^Reason/).fill(e.reason)
   await dlg.getByRole('button', { name: 'Save and re-run rules' }).click()

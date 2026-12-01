@@ -2008,3 +2008,26 @@ Capital through the dialog showed on the partner deal page, the review page and 
 with an audit entry; investor gets 403 on the master route; the label was reset through the dialog.
 Not done: e2e; the dialog as tao_analyst in a browser; long labels in dense headers. Not in scope: an extraction
 template per deal.
+
+## 2026-12-01 — Lead (as QA & Demo): wave F e2e and demo screenshots
+
+Built: `tests/e2e/specs/15-tester-feedback.spec.ts` (3 tests) and Journey 10, step 15, in `docs/demo.md` with ten
+new screenshots (`docs/demo/15-*.png`). 15a: TLFC (Leases) and Dynamic Capital July 2026 extract with every
+source link verified (1,043 of 1,043 and 1,197 of 1,197, no R23), the income parts add up to Interest, the
+roll-forward shows the income group, a covenant source link opens the larger page viewer inside the window.
+15b: Use template fills the note in Publish; the investor's deal page shows the income group; Upload report shows
+where the deal stands. 15c: a label set on the program record page shows on the Review report, the investor's
+deal page and the published object, with a `master_change` entry; analyst read only; partner roles 403; reset.
+
+Changed in existing tests: `lib/deal.ts` skips the reference comparison for the three income fields (not in
+`docs/dashboard-json`; still checked against the published object); `10-editing.spec.ts` uses exact button and
+dialog names; `lib/facts.ts` adds the two deals and `STEP15`; `14-hold-and-notify.spec.ts` waits for Profile to
+load. All screenshots of steps 1 to 14 were retaken by the same run.
+
+Run: see `docs/demo.md` "Run it" (private stack recipe). Last full run from `down -v`: 50 of 50, tests 11 min 42 s.
+Contract check passes. Run record and the three unclean runs are in `docs/demo.md` "Wave F runs".
+
+Not covered: the news "asked us to slow down" message (the fixture never rate-limits); correcting a value on the
+page in the larger Corrections dialog beyond what step 10b already does through the search; long labels in dense
+headers; Lighthouse was not re-run. Requests logged: API process crash (Data & API), Profile checkbox race
+(UI-Admin), partner Balance history width and whole-dollar rounding (UI-Partner).

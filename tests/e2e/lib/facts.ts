@@ -11,6 +11,8 @@ export const DEALS = {
   essex: { slug: 'move-trust-essex-lease-financial-corp', file: (m: string) => `move-trust/Essex - ${m} - SETTREP.pdf` },
   tlfcLp: { slug: 'move-trust-tlfc-lp-leases', file: (m: string) => `move-trust/TLFC_LP-${m}-SETTREP.pdf` },
   finloc: { slug: 'move-trust-finloc-2000-inc', file: (m: string) => `move-trust/Finloc-${m}-SETTREP.pdf` },
+  tlfcLeases: { slug: 'move-trust-tlfc-leases', file: (m: string) => `move-trust/TLFC_Leases-${m}-SETTREP.pdf` },
+  dynamic: { slug: 'move-trust-dynamic-capital', file: (m: string) => `move-trust/Dynamic Capital 1.0-SETTREP-${m}.pdf` },
 } as const
 export type DealKey = keyof typeof DEALS
 export const PROGRAM = 'f-pil-2-0'
@@ -90,7 +92,7 @@ export const STEP10 = {
   },
   /** 10b: corrections of published months. TLFC LP June interest publishes at once as version 2; Finloc July closing opens
    * an R05 block, waits in the queue while version 1 stays live, and is acknowledged and approved. */
-  correctClean: { deal: 'tlfcLp' as DealKey, period: '2026-06', name: 'TLFC LP (Leases)', pointer: '/tranche_balance/interest', search: 'Interest', pick: /^Tranche balance · interest/i, delta: 100 },
+  correctClean: { deal: 'tlfcLp' as DealKey, period: '2026-06', name: 'TLFC LP (Leases)', pointer: '/tranche_balance/interest', search: 'Interest', pick: /^Tranche balance · interest(?! collections)/i, delta: 100 },
   correctBlock: { deal: 'finloc' as DealKey, period: '2026-07', name: 'Finloc 2000 Inc.', pointer: '/tranche_balance/closing', search: 'Closing', pick: /^Tranche balance · closing/i, delta: 100 },
   correctionReason: 'QA demo: correction after publication, no new PDF',
   noteToPartners: 'QA demo note: one value corrected after publication.',
@@ -198,4 +200,17 @@ export const STEP14 = {
   lockedOff: 'Locked: partner notifications are off',
   lockedProfile: 'Locked: switched this off in their Profile',
   notReceiving: 'does not receive this deal',
+}
+
+/** Step 15 (wave F, tester feedback): source links proved by reading the page back (rule R23), the income columns of
+ * the roll-forward, the note template in Publish, the Upload report standing lines and labels per deal. TLFC (Leases)
+ * and Dynamic Capital July 2026 are the two reports the testers named; neither deal is uploaded by an earlier step.
+ * The label, the note and the reasons are test data. */
+export const STEP15 = {
+  leases: { deal: 'tlfcLeases' as DealKey, month: '202607', period: '2026-07', dealName: 'TLFC (Leases)' },
+  dynamic: { deal: 'dynamic' as DealKey, month: '202607', period: '2026-07', dealName: 'Dynamic Capital' },
+  incomeGroup: 'Income (not part of the balance)',
+  label: { key: 'rollforward.opening_balance', standard: 'Opening', group: 'Roll-forward by month', own: 'Opening pool balance (QA demo)' },
+  labelReason: 'QA demo: the name this deal uses for the opening balance',
+  resetReason: 'QA demo: label put back to the standard name',
 }
