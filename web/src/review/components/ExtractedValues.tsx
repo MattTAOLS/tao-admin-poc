@@ -173,7 +173,7 @@ function RowTable({ ex, base, title, cols, onOpen, rowName, reverse, only, note,
         : <span className={c.className}>{fmt(r[c.key])}</span>
     } })),
     { key: '__src', header: 'Source', align: 'right' as const, render: (r: Row) => <SourceRef ex={ex} pointer={`${base}/${r.__i}`} label={`${title}, ${rowName(r)}`} onOpen={onOpen} /> },
-    { key: '__c', header: 'Comments', align: 'right' as const, render: (r: Row) => <CommentButton anchor={{ pointer: `${base}/${r.__i}` }} label={`${title}, ${rowName(r)}`} rows compact /> },
+    { key: '__c', header: <span className="ds-visually-hidden">Comments</span>, align: 'right' as const, render: (r: Row) => <CommentButton anchor={{ pointer: `${base}/${r.__i}` }} label={`${title}, ${rowName(r)}`} rows compact /> },
   ]
   // A column group (Roll-forward: income) is DataTable's own: one spanning header in a row above the column headers,
   // a rule on each side of the group, the whole header sticky.
