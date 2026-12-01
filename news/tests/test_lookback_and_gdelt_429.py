@@ -1,5 +1,5 @@
-"""Search windows (first search 90 days, or 12 months with a paid archive; later 7) and GDELT 429 handling (retry
-once, skip after 3 requests in a row)."""
+"""Search windows (first search 90 days, or 12 months with a paid archive; later 7) and GDELT errors that are not a
+rate limit. The rate limit itself (pacing, retries, the time budget) is in test_gdelt_pacing.py."""
 import datetime as dt
 import io
 import json
@@ -94,7 +94,7 @@ def test_google_parse_honours_max_age():
 def test_gdelt_timespan_follows_the_lookback(monkeypatch):
     seen = []
     monkeypatch.setattr(gdelt, "get", lambda url, limiter=None: seen.append(url) or b"{}")
-    g = gdelt.Gdelt(limiter=None, sleep=lambda s: None)
+    g = gdelt.Gdelt(sleep=lambda s: None)
     g.fetch('"TLFC"', NOW, dt.timedelta(days=90))
     g.fetch('"TLFC"', NOW, dt.timedelta(days=7))
     g.fetch('"TLFC"', NOW, dt.timedelta(days=365))                 # GDELT covers about 3 months: clamped
@@ -107,7 +107,7 @@ def test_gdelt_drops_items_older_than_max_age(monkeypatch):
         {"url": "https://example.com/new", "title": "Test item: new", "seendate": "20261105T000000Z"},
         {"url": "https://example.com/old", "title": "Test item: old", "seendate": "20260901T000000Z"}]}).encode()
     monkeypatch.setattr(gdelt, "get", lambda url, limiter=None: body)
-    items = gdelt.Gdelt(limiter=None).fetch('"x"', NOW, dt.timedelta(days=7))
+    items = gdelt.Gdelt(sleep=lambda s: None).fetch('"x"', NOW, dt.timedelta(days=7))
     assert [i["url"] for i in items] == ["https://example.com/new"]
 
 
@@ -144,50 +144,11 @@ class NoWait:
         pass
 
 
-def test_spacing_is_10_seconds_and_retry_waits_20():
-    assert gdelt._LIMIT.min_interval == gdelt.SPACING == 10
-    assert gdelt.RETRY_WAIT == 20
-
-
-def test_429_waits_20s_and_retries_once_then_succeeds(monkeypatch):
-    calls = scripted_urlopen(monkeypatch, [429, b"{}"])
-    slept = []
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=slept.append)
-    assert g.fetch('"x"', NOW) == []
-    assert len(calls) == 2 and calls[0] == calls[1]
-    assert slept == [20]
-    assert g.consecutive_429 == 0 and not g.skipped
-
-
-def test_429_twice_is_one_error_and_no_third_request(monkeypatch):
-    calls = scripted_urlopen(monkeypatch, [429, 429])
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)
-    with pytest.raises(net.SourceError) as e:
-        g.fetch('"x"', NOW)
-    assert e.value.status == 429 and len(calls) == 2 and g.consecutive_429 == 1
-
-
 def test_other_http_errors_are_not_retried(monkeypatch):
     calls = scripted_urlopen(monkeypatch, [503])
     with pytest.raises(net.SourceError):
-        gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None).fetch('"x"', NOW)
+        gdelt.Gdelt(sleep=lambda s: None).fetch('"x"', NOW)
     assert len(calls) == 1
-
-
-def test_a_success_or_timeout_resets_the_consecutive_count(monkeypatch):
-    scripted_urlopen(monkeypatch, [429, 429, 429, 429, b"{}", 429, 429, 429, 429, TimeoutError("timed out"),
-                                   429, 429])
-    g = gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)
-    outcomes = []
-    for _ in range(7):
-        try:
-            g.fetch('"x"', NOW)
-            outcomes.append("ok")
-        except net.SourceError as exc:
-            outcomes.append(exc.status or "err")
-    # two 429 companies, a success, two more, a timeout, one more: never three in a row
-    assert not g.skipped
-    assert outcomes == [429, 429, "ok", 429, 429, "err", 429]
 
 
 def _gdelt_run(eng, monkeypatch, script):
@@ -198,31 +159,10 @@ def _gdelt_run(eng, monkeypatch, script):
         rid = store.insert_run(c, "manual", clock())
 
     def factory(names, env, paid=()):
-        return [gdelt.Gdelt(limiter=NoWait(), sleep=lambda s: None)], []
+        return [gdelt.Gdelt(sleep=lambda s: None)], []
     Worker(eng, env={}, now=clock, source_factory=factory, checker=check.FixtureChecker()).tick()
     with eng.connect() as c:
         return store.get_run(c, rid), calls
-
-
-def test_three_consecutive_429_requests_skip_gdelt_for_the_run(eng, monkeypatch):
-    # GDELT asks 4 queries per company (names and names + adverse terms, in English and French). Companies in slug
-    # order: dynamic-capital's 4 succeed, then Essex's first three requests each 429 twice, then nothing more is called.
-    run, calls = _gdelt_run(eng, monkeypatch, [b"{}"] * 4 + [429] * 6)
-    assert len(calls) == 10                                      # 4 + 3 requests x (try + retry)
-    msgs = [e["message"] for e in run["errors"]]
-    assert msgs.count(gdelt.SKIP_MESSAGE) == 1
-    skip = [e for e in run["errors"] if e["message"] == gdelt.SKIP_MESSAGE][0]
-    assert skip == {"company_slug": None, "source": "gdelt", "message": gdelt.SKIP_MESSAGE, "code": "rate_limited"}
-    per_company = [e for e in run["errors"] if e["company_slug"]]
-    assert [e["company_slug"] for e in per_company] == ["essex-lease-financial-corp"] * 3
-    assert run["status"] == "partial"                            # dynamic-capital succeeded
-    assert run["stats"]["calls"] == {"gdelt": 7}
-
-
-def test_all_429_is_a_failed_run(eng, monkeypatch):
-    run, calls = _gdelt_run(eng, monkeypatch, [429] * 6)
-    assert len(calls) == 6 and run["status"] == "failed"
-    assert len(run["errors"]) == 4                               # three companies plus the one skip error
 
 
 def test_timeouts_stay_one_error_per_request(eng, monkeypatch):
