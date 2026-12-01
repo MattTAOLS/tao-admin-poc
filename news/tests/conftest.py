@@ -27,6 +27,12 @@ def no_network(monkeypatch):
     monkeypatch.setattr(socket, "create_connection", refuse)
 
 
+@pytest.fixture(autouse=True)
+def news_on(monkeypatch):
+    """The server switch is ON for every test (wave H: off by default on a server). test_feature_switch turns it off."""
+    monkeypatch.setenv("FEATURE_NEWS", "1")
+
+
 @pytest.fixture
 def eng(tmp_path):
     e = store.engine(f"sqlite:///{(tmp_path / 'news.sqlite').as_posix()}")
