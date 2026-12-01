@@ -3,6 +3,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { Button, Card, DataTable, Field, Input, StatePanel, type Column } from '@/design/components'
 import { usePageHeader } from '@/shell/header'
 import { ROLES, loadRole, type Role } from '@/shell/roles'
+import { useFeature } from '@/shell/session'
 import { ADMIN_HELP, PARTNER_HELP, type GlossaryEntry, type HelpBlock, type HelpContent, type HelpSection } from './content'
 import './help.css'
 
@@ -27,6 +28,17 @@ export function forRole(c: HelpContent, role: Role): HelpContent {
     .map(s => ({ ...s, steps: keep(s.steps), points: keep(s.points) }))
     .filter(s => s.intro || s.steps?.length || s.points?.length || s.table)
   return { ...c, sections, glossary: c.glossary.filter(g => allowed(g.roles, role)) }
+}
+
+/** The content for the news switch (Me.features.news). On: the text as written. Off: everything marked `news` is left
+ * out and the `noNews` wording replaces text that also says something else, so nothing mentions news or adverse media. */
+export function forNews(c: HelpContent, news: boolean): HelpContent {
+  if (news) return c
+  const keep = (bs?: HelpBlock[]) => bs?.filter(b => !b.news).map(b => (b.noNews === undefined ? b : { ...b, text: b.noNews }))
+  const sections = c.sections
+    .filter(s => !s.news)
+    .map(s => ({ ...s, title: s.noNewsTitle ?? s.title, intro: s.noNewsIntro ?? s.intro, steps: keep(s.steps), points: keep(s.points) }))
+  return { ...c, sections, glossary: c.glossary.filter(g => !g.news) }
 }
 
 // ---- inline markup: **bold**, [text](/path) and [text](#section) --------------------------------------------------
@@ -112,7 +124,8 @@ export function HelpView({ shell, role }: { shell: HelpShell; role: Role }) {
   const loc = useLocation()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
-  const content = useMemo(() => forRole(contentFor(shell), role), [shell, role])
+  const news = useFeature('news')
+  const content = useMemo(() => forRole(forNews(contentFor(shell), news), role), [shell, role, news])
   const sections = content.sections.filter(s => matchesSection(s, q))
   const glossary = content.glossary.filter(g => matchesTerm(g, q))
   const roleLabel = ROLES.find(r => r.id === role)?.label ?? role

@@ -9,20 +9,26 @@ import type { Role } from '@/shell/roles'
  * Every statement here was checked against the built pages and the API role gates. Do not describe a page that
  * pages.ts does not mark `built`. */
 
-export type HelpBlock = { text: string; roles?: Role[] }
+/** News switch (wave H, Me.features.news). `news: true` marks a block, section or glossary entry that exists only while
+ * news and adverse media are on. `noNews` (and a section's `noNewsTitle`, `noNewsIntro`) is the wording used while they
+ * are off, for text that says something else too. HelpPage's forNews() applies it; with news on the text is as written. */
+export type HelpBlock = { text: string; roles?: Role[]; news?: true; noNews?: string }
 export type HelpTable = { caption: string; head: string[]; rows: string[][] }
 export type HelpSection = {
   id: string
   title: string
   intro?: string
   roles?: Role[]
+  news?: true
+  noNewsTitle?: string
+  noNewsIntro?: string
   /** Numbered steps. */
   steps?: HelpBlock[]
   /** Short unnumbered notes under the steps. */
   points?: HelpBlock[]
   table?: HelpTable
 }
-export type GlossaryEntry = { term: string; meaning: string; roles?: Role[] }
+export type GlossaryEntry = { term: string; meaning: string; roles?: Role[]; news?: true }
 export type HelpContent = { intro: string; sections: HelpSection[]; glossary: GlossaryEntry[] }
 
 const ADMIN: Role[] = ['tao_admin']
@@ -355,12 +361,14 @@ export const ADMIN_HELP: HelpContent = {
         { text: 'Select [Companies](/admin/companies) in the sidebar, under Portfolio Executive Summary.' },
         { text: 'Each row is one company. Its covenant status is the worst across its deals. Its balance adds up each deal’s closing tranche balance in that deal’s latest published month, so **Latest month** can differ between rows.' },
         { text: 'Delinquency shows the latest ratio. A company with several deals shows the range. The arrow gives the direction since the month before; rising delinquency is the bad way.' },
-        { text: 'Type in search to match company and deal names. Narrow by program, industry, covenant status or adverse media. The filters stay in the address, so you can bookmark or share a filtered list.' },
+        { text: 'Type in search to match company and deal names. Narrow by program, industry, covenant status or adverse media. The filters stay in the address, so you can bookmark or share a filtered list.',
+          noNews: 'Type in search to match company and deal names. Narrow by program, industry or covenant status. The filters stay in the address, so you can bookmark or share a filtered list.' },
         { text: 'Select a row to open the company profile. See [Read a company profile](#company-profile).' },
       ],
       points: [
-        { text: '**Follow** a company with the star. Followed companies send you adverse media and negative news alerts. You can narrow the list to the companies you follow. Following needs a signed-in user; see [Sign in as a user](#sign-in).' },
-        { text: '**News this week** counts items found in the last 7 days. **Adverse media** reads Clear, To review (open items wait for a TAO Admin) or Not screened (no news run has covered the company yet).' },
+        { text: '**Follow** a company with the star. Followed companies send you adverse media and negative news alerts. You can narrow the list to the companies you follow. Following needs a signed-in user; see [Sign in as a user](#sign-in).',
+          noNews: '**Follow** a company with the star. You can narrow the list to the companies you follow. Following needs a signed-in user; see [Sign in as a user](#sign-in).' },
+        { news: true, text: '**News this week** counts items found in the last 7 days. **Adverse media** reads Clear, To review (open items wait for a TAO Admin) or Not screened (no news run has covered the company yet).' },
         { text: 'The **Notes** column counts analyst notes. Partners never see it.' },
         { text: 'A deal not yet linked to a company shows as its own row, named after the deal.' },
       ],
@@ -369,6 +377,7 @@ export const ADMIN_HELP: HelpContent = {
       id: 'company-profile',
       title: 'Read a company profile',
       intro: 'One page per company: its record, its deals, what to watch, how it compares with the rest of its program, and the news. Everything computed comes from published reports, never from typed-in figures.',
+      noNewsIntro: 'One page per company: its record, its deals, what to watch, and how it compares with the rest of its program. Everything computed comes from published reports, never from typed-in figures.',
       steps: [
         { text: 'The header shows the company record (industry, headquarters, website, relationship since, relationship owner) and the figures from the latest published report of each deal. **Next report due** comes from the reporting calendar in System settings.' },
         { text: '**What to watch** lists plain-language signals worked out from published data: a covenant at WATCH, a ratio moving the bad way 3 months or more running, the largest obligor above 90% of its limit, the highest losses in the loaded history, utilization above 85%, a restatement or correction, or a late report. Each one links to the chart or table behind it.' },
@@ -387,6 +396,7 @@ export const ADMIN_HELP: HelpContent = {
     },
     {
       id: 'news-adverse',
+      news: true,
       title: 'News and adverse media',
       intro: 'A separate news worker searches free sources, Google News and GDELT, for each company’s name and aliases. It runs once a day while the feed is on. It never changes a deal number or a covenant status.',
       steps: [
@@ -426,7 +436,7 @@ export const ADMIN_HELP: HelpContent = {
       steps: [
         { text: 'Open the company profile and edit the record. Give a reason of at least three characters. Each change is on the Platform tab of the Audit log, with before and after.' },
         { text: 'Link deals to the company. A deal belongs to one company. A deal you take away shows as its own row, named after the deal, until you link it again.' },
-        { text: 'Add aliases, such as a short form of the name. The news search uses them too.' },
+        { text: 'Add aliases, such as a short form of the name. The news search uses them too.', noNews: 'Add aliases, such as a short form of the name.' },
         { text: '**Relationship since** starts at the earliest vintage in the deal reports. Set it to override; clear it to go back.' },
         { text: 'Add, edit or remove key contacts: name, role, email and what they receive. Removing asks for a reason and is audited.' },
       ],
@@ -456,13 +466,15 @@ export const ADMIN_HELP: HelpContent = {
       intro: 'Your own notifications: someone mentioned you or replied to you, a report needs review, was published or rejected, a covenant changed, or something changed on your account.',
       steps: [
         { text: 'Select [Notifications](/admin/notifications) in the sidebar. The number next to it is how many you have not read. It refreshes as you move around and every minute.' },
-        { text: 'Choose a tab: **All**, **Mentions** (mentions and replies), **Reports** (needs review, published, correction, covenant changed, rejected, adverse media, negative news, report late) or **System** (your account and platform events). Tick **Unread only** to hide the rest.' },
+        { text: 'Choose a tab: **All**, **Mentions** (mentions and replies), **Reports** (needs review, published, correction, covenant changed, rejected, adverse media, negative news, report late) or **System** (your account and platform events). Tick **Unread only** to hide the rest.',
+          noNews: 'Choose a tab: **All**, **Mentions** (mentions and replies), **Reports** (needs review, published, correction, covenant changed, rejected, report late) or **System** (your account and platform events). Tick **Unread only** to hide the rest.' },
         { text: 'Unread rows are tinted and marked **Unread**. Select the button on a row, such as **Open review** or **Open thread**, to go where it happened. Opening a row marks it read.' },
         { text: 'Select **Mark all read** to mark everything on the tab you are on as read.' },
       ],
       points: [
         { text: 'Report notifications come only for the deals you receive, set by a TAO Admin in User management. Mentions reach you whatever you receive.' },
-        { text: '**Adverse media** and **Negative news** come for the companies you follow. **Report late** comes when a deal you receive has no report 5 business days after it was due, once per deal and month.' },
+        { text: '**Adverse media** and **Negative news** come for the companies you follow. **Report late** comes when a deal you receive has no report 5 business days after it was due, once per deal and month.',
+          noNews: '**Report late** comes when a deal you receive has no report 5 business days after it was due, once per deal and month.' },
         { text: 'Notifications arrive in the portal only. Email is coming later.' },
         { text: 'Turn types on or off in [Profile](/admin/settings/profile). Covenant changes and corrections are always on.' },
         { text: 'Notifications belong to a person, so they need a signed-in user. See [Sign in as a user](#sign-in).' },
@@ -546,18 +558,21 @@ export const ADMIN_HELP: HelpContent = {
       id: 'companies-settings',
       title: 'Turn on the news feed and partner access',
       roles: ADMIN,
+      noNewsTitle: 'Turn on company profiles for partners',
       intro: 'Two settings under **System settings › Companies and news**. Both start off. TAO Admin only.',
+      noNewsIntro: 'One setting under **System settings**. It starts off. TAO Admin only.',
       steps: [
-        { text: 'Open System settings under Account in the sidebar (/admin/settings/system) and go to **Companies and news**.' },
-        { text: 'Switch the **news feed** on. Pick the time it runs each day (06:00 Toronto time unless you change it) and the sources: Google News, GDELT or both.' },
-        { text: 'Select **Run now** to search at once instead of waiting for the next day. The line under it shows the last runs: when, how many companies, items and adverse items found, and any source that failed.' },
+        { text: 'Open System settings under Account in the sidebar (/admin/settings/system) and go to **Companies and news**.',
+          noNews: 'Open System settings under Account in the sidebar (/admin/settings/system) and find **company profiles for partners**.' },
+        { news: true, text: 'Switch the **news feed** on. Pick the time it runs each day (06:00 Toronto time unless you change it) and the sources: Google News, GDELT or both.' },
+        { news: true, text: 'Select **Run now** to search at once instead of waiting for the next day. The line under it shows the last runs: when, how many companies, items and adverse items found, and any source that failed.' },
         { text: 'Switch **company profiles for partners** on when partners should see Companies. Until then their portals show no Companies entry, and a direct link reads Page not found.' },
         { text: 'Give a reason of at least three characters and save. Each change is on the Platform tab of the Audit log.' },
       ],
       points: [
-        { text: 'Run now cannot start while the feed is off, or while another run is queued or running.' },
-        { text: 'A run can end **Partial**: some company or source failed and the rest worked. The errors name which.' },
-        { text: 'With company profiles off for partners, partners also get no adverse media or negative news notifications.' },
+        { news: true, text: 'Run now cannot start while the feed is off, or while another run is queued or running.' },
+        { news: true, text: 'A run can end **Partial**: some company or source failed and the rest worked. The errors name which.' },
+        { news: true, text: 'With company profiles off for partners, partners also get no adverse media or negative news notifications.' },
       ],
     },
     {
@@ -605,7 +620,7 @@ export const ADMIN_HELP: HelpContent = {
     { term: 'Partner', meaning: 'An outside party who sees published data in its own portal: Investor or Manager.' },
     { term: 'Company', meaning: 'The lender behind one or more deals. A TAO Admin links deals to it on the company record.' },
     { term: 'Program median', meaning: 'The middle value of the other companies with a deal in the same program that reports a ratio that month. Each company counts once.' },
-    { term: 'Adverse media', meaning: 'A news item whose text hit a litigation, regulatory, fraud, insolvency or sanctions keyword. A TAO Admin reviews or dismisses it.' },
+    { news: true, term: 'Adverse media', meaning: 'A news item whose text hit a litigation, regulatory, fraud, insolvency or sanctions keyword. A TAO Admin reviews or dismisses it.' },
     { term: 'Recomputed', meaning: 'A covenant status worked out from the printed ratio history for a month before the first published one. Never published.' },
     { term: 'Extraction', meaning: 'The system reading the numbers off the PDF. Pass 2 is a second, targeted read of the pages that did not add up.' },
     { term: 'Finding', meaning: 'A rule that did not pass, shown as a card on the review page.' },
@@ -736,18 +751,21 @@ export const PARTNER_HELP: HelpContent = {
       title: 'Look up a company',
       intro: 'When TAO turns it on, **Companies** appears in the sidebar under Portfolio Executive Summary. Until then the portal has no company pages.',
       steps: [
-        { text: 'Select [Companies](/companies). Each row is one lender behind the deals shared with you, with its worst covenant status, balance, latest month, delinquency, news this week and adverse media.' },
-        { text: 'Search by company or deal name, or narrow by program, industry, status or adverse media.' },
-        { text: 'Select a row to open the company profile: what to watch, how the deal compares with the program median, covenant history, obligors, restatements, news and adverse media.' },
-        { text: '**Follow** a company with the star to get its adverse media and negative news in [Notifications](/notifications).' },
+        { text: 'Select [Companies](/companies). Each row is one lender behind the deals shared with you, with its worst covenant status, balance, latest month, delinquency, news this week and adverse media.',
+          noNews: 'Select [Companies](/companies). Each row is one lender behind the deals shared with you, with its worst covenant status, balance, latest month and delinquency.' },
+        { text: 'Search by company or deal name, or narrow by program, industry, status or adverse media.', noNews: 'Search by company or deal name, or narrow by program, industry or status.' },
+        { text: 'Select a row to open the company profile: what to watch, how the deal compares with the program median, covenant history, obligors, restatements, news and adverse media.',
+          noNews: 'Select a row to open the company profile: what to watch, how the deal compares with the program median, covenant history, obligors and restatements.' },
+        { text: '**Follow** a company with the star to get its adverse media and negative news in [Notifications](/notifications).',
+          noNews: '**Follow** a company with the star. You can narrow the list to the companies you follow.' },
       ],
       points: [
         { text: 'You see only the deals in programs shared with your company. A company in two programs shows only the shared deals.' },
         { text: 'The program median is the middle of the other companies with a deal in the same program that reports the same ratio that month. Each company counts once, even one with several deals.' },
         { text: 'A grey month has no number yet: no report for it has been published, or fewer than 2 other companies report it, so there is no program line.' },
         { text: 'Covenant cells before the first published month are recomputed from the ratio history the report prints. They say so when you point at them; they were never a published status.' },
-        { text: 'News comes from free sources once a day, screened by keywords. **Sanctions** is a keyword in the news text, not a check against a sanctions list.' },
-        { text: 'You see an adverse media item only after TAO has reviewed it.' },
+        { news: true, text: 'News comes from free sources once a day, screened by keywords. **Sanctions** is a keyword in the news text, not a check against a sanctions list.' },
+        { news: true, text: 'You see an adverse media item only after TAO has reviewed it.' },
         { text: 'TAO’s internal notes about a company are never shown here.' },
         { text: 'Following needs a signed-in user. See [Sign in as a user](#sign-in).' },
       ],
@@ -770,9 +788,11 @@ export const PARTNER_HELP: HelpContent = {
       id: 'notifications',
       title: 'Read your notifications',
       intro: 'The {portal} tells you when a report is published or corrected, or a covenant changes, for the deals you receive. With company pages on, it also tells you about the companies you follow.',
+      noNewsIntro: 'The {portal} tells you when a report is published or corrected, or a covenant changes, for the deals you receive.',
       steps: [
         { text: 'Select [Notifications](/notifications) in the sidebar. The number next to it is how many you have not read.' },
-        { text: 'Choose **All**, **Reports** or **System**. Tick **Unread only** to hide the rest. **Adverse media** and **Negative news** for companies you follow sit under Reports.' },
+        { text: 'Choose **All**, **Reports** or **System**. Tick **Unread only** to hide the rest. **Adverse media** and **Negative news** for companies you follow sit under Reports.',
+          noNews: 'Choose **All**, **Reports** or **System**. Tick **Unread only** to hide the rest.' },
         { text: 'A new report or a correction shows the **Note from TAO** exactly as TAO typed it, or **No note from TAO**. A correction lists each changed value, old → new.' },
         { text: 'Select **Open report** or **Open covenant** on a row to go there. Opening a row marks it read; **Mark all read** clears the tab.' },
       ],
@@ -861,6 +881,6 @@ export const PARTNER_HELP: HelpContent = {
     { term: 'Sign in as (POC)', meaning: 'The sidebar menu that stands in for real sign-in: pick a sample user. No password.' },
     { term: 'Company', meaning: 'The lender behind one or more deals in your programs.' },
     { term: 'Program median', meaning: 'The middle value of the other companies in the same program that report a ratio that month. Each company counts once.' },
-    { term: 'Adverse media', meaning: 'A news item about litigation, regulation, fraud, insolvency or sanctions, shown once TAO has reviewed it.' },
+    { news: true, term: 'Adverse media', meaning: 'A news item about litigation, regulation, fraud, insolvency or sanctions, shown once TAO has reviewed it.' },
   ],
 }
