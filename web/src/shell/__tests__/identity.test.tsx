@@ -25,8 +25,8 @@ function signIn(role: string, id: string, path: string) {
 
 const meFor = (c: Call) => ({
   body: c.headers['X-User'] === U6 ? PARTNER_ME()
-    : c.headers['X-User'] === U2 ? ME({ user: { ...ME().user, id: U2, name: 'R. Okafor', email: 'tao.admin2@example.com' }, features: { companies: true } })
-    : ME({ features: { companies: true } }),
+    : c.headers['X-User'] === U2 ? ME({ user: { ...ME().user, id: U2, name: 'R. Okafor', email: 'tao.admin2@example.com' }, features: { companies: true, news: true } })
+    : ME({ features: { companies: true, news: true } }),
 })
 const row = (following: boolean) => ({
   slug: 'acme', name: 'Acme Leasing', deals: [], industry: null, status: null, breach: 0, watch: 0, balance: null,
