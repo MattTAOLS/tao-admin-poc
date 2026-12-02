@@ -37,6 +37,25 @@ def month_of(t: dt.datetime) -> str:
     return t.astimezone(TZ).strftime("%Y-%m")
 
 
+# Wave H: actions that exist only for news and adverse media, and the setting behind the daily news search. While news
+# is off (FEATURE_NEWS, Me.features.news) no audit read returns them: the list, the month counts and the CSV export all
+# go through query(), so the counts match the rows a screen can show. The rows stay stored and are read again once on.
+NEWS_ACTIONS = ("adverse_change", "news_run", "news_source_change")
+NEWS_SETTING = "company_feeds"
+
+
+def _news_on() -> bool:
+    from .companies import news_enabled                     # imported here: companies imports from this package too
+    return news_enabled()
+
+
+def not_news():
+    """Entries that are not about news: no news action, and no settings_change of the news search setting."""
+    key = func.coalesce(ReviewAction.detail["key"].as_string(), "")
+    return and_(not_(ReviewAction.action.in_(NEWS_ACTIONS)),
+                or_(ReviewAction.action != "settings_change", key != NEWS_SETTING))
+
+
 def _like(q: str) -> str:
     return "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -48,6 +67,8 @@ def query(s: Session, *, scope: str | None = None, month: str | None = None, q: 
     stmt = (select(*(columns or [ReviewAction]))
             .outerjoin(SetrepUpload, SetrepUpload.id == ReviewAction.upload_id)
             .outerjoin(Deal, Deal.slug == SetrepUpload.deal_slug))
+    if not _news_on():
+        stmt = stmt.where(not_news())
     if scope == "reports":
         stmt = stmt.where(is_reports())
     elif scope == "platform":

@@ -591,7 +591,7 @@ components:
         features:
           type: object
           required: [companies, news]
-          description: 'What the shell may show this caller. companies: true for TAO roles; for partner roles, the setting company_profiles_partner_enabled. news (wave H): whether news and adverse media are part of this installation, the same for every caller; false unless the server runs with FEATURE_NEWS=1. While false no screen shows news, adverse media, news sources or news runs, the news worker starts no run, and POST /news/runs and /news/recheck answer 409 feeds_off.'
+          description: 'What the shell may show this caller. companies: true for TAO roles; for partner roles, the setting company_profiles_partner_enabled. news (wave H): whether news and adverse media are part of this installation, the same for every caller; false unless the server runs with FEATURE_NEWS=1. While false no screen shows news, adverse media, news sources or news runs, the news worker starts no run, and POST /news/runs and /news/recheck answer 409 feeds_off. GET /audit, /audit/months and /audit/export.csv leave out the news entries (actions adverse_change, news_run, news_source_change, and a settings_change of company_feeds), so counts match the rows listed; the entries stay stored.'
           properties:
             companies: { type: boolean }
             news: { type: boolean }
