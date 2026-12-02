@@ -105,3 +105,75 @@ def test_company_feeds_setting_still_validates_and_stores_while_off(client):
     assert client.get(V1 + "/settings", headers=TAO).status_code == 200
     r = client.put(V1 + "/settings/company_feeds", headers=TAO, json={"value": {"enabled": "yes"}, "reason": "x"})
     assert code(r) == (422, "invalid")
+
+
+# ---- audit reads: the list, the month counts and the CSV export leave news entries out while news is off ----
+import csv as _csv, datetime as _dt, io as _io
+from test_audit import add as audit_add
+
+AUD = V1 + "/audit"
+_AT = _dt.datetime(2026, 11, 10, 15, 0, tzinfo=_dt.timezone.utc)
+
+
+@pytest.fixture
+def news_log(client):
+    """Six platform entries in November 2026: three news actions, a change of the news search setting, and two that are
+    not about news (another setting, a master change)."""
+    for i, (action, detail) in enumerate([
+        ("news_run", {"trigger": "manual"}),
+        ("adverse_change", {"adverse_id": "x", "company_slug": ESSEX}),
+        ("news_source_change", {"provider": "brave"}),
+        ("settings_change", {"key": "company_feeds", "before": {"enabled": False}, "after": {"enabled": True}}),
+        ("settings_change", {"key": "partner_notifications_enabled", "before": False, "after": True}),
+        ("master_change", {"entity": "deal_label"}),
+    ]):
+        audit_add(action, _AT + _dt.timedelta(minutes=i), reason=f"news-log {i}", detail=detail)
+
+
+def _platform(client, **params):
+    r = client.get(AUD, params={"scope": "platform", "month": "2026-11", "limit": 500, **params}, headers=TAO)
+    assert r.status_code == 200, r.text
+    return [e for e in r.json() if (e.get("reason") or "").startswith("news-log")]
+
+
+def _month_count(client, q=None):
+    r = client.get(AUD + "/months", params={"scope": "platform", **({"q": q} if q else {})}, headers=TAO)
+    assert r.status_code == 200, r.text
+    return {m["month"]: m["count"] for m in r.json()}.get("2026-11", 0)
+
+
+def _csv_rows(client):
+    r = client.get(AUD + "/export.csv", params={"scope": "platform", "month": "2026-11"}, headers=TAO)
+    assert r.status_code == 200, r.text
+    rows = list(_csv.DictReader(_io.StringIO(r.text)))
+    return [x for x in rows if x["reason"].startswith("news-log")]
+
+
+def test_audit_list_counts_and_csv_leave_news_out_while_off(client, news_log):
+    kept = [("settings_change", "partner_notifications_enabled"), ("master_change", None)]
+    listed = _platform(client)
+    assert sorted((e["action"], (e["detail"] or {}).get("key")) for e in listed) == sorted(kept)
+    assert _month_count(client, q="news-log") == 2                    # the count is the rows a screen can list
+    assert sorted(x["action"] for x in _csv_rows(client)) == ["master_change", "settings_change"]
+    for action in ("news_run", "adverse_change", "news_source_change"):
+        assert _platform(client, action=action) == []                 # asking for a news action by name returns nothing
+    assert [e["action"] for e in _platform(client, q="company_feeds")] == []
+    # the export's own audit entry records the number of rows it wrote, without the news entries
+    before = _month_count(client)
+    client.get(AUD + "/export.csv", params={"scope": "platform", "month": "2026-11"}, headers=TAO)
+    newest = client.get(AUD, params={"scope": "platform", "action": "export", "limit": 1}, headers=TAO).json()[0]
+    assert newest["detail"]["rows"] == before
+
+
+def test_audit_month_total_drops_by_the_news_entries_while_off(client, monkeypatch, news_log):
+    monkeypatch.setenv("FEATURE_NEWS", "1")
+    with_news = _month_count(client)
+    monkeypatch.setenv("FEATURE_NEWS", "0")
+    assert with_news - _month_count(client) == 4                      # three news actions and the news setting change
+
+
+def test_audit_reads_include_news_entries_while_on(client, news_on, news_log):
+    assert len(_platform(client)) == 6
+    assert _month_count(client, q="news-log") == 6
+    assert len(_csv_rows(client)) == 6
+    assert [e["action"] for e in _platform(client, action="news_run")] == ["news_run"]

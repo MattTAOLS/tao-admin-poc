@@ -2148,3 +2148,20 @@ side). `POST /news/sources/{provider}/test` and `PUT /news/sources/{provider}` s
 screen reaches them). The pencil sits directly against the neighbouring number on the widest cells of TLFC LP.
 The API crash cause stays unknown; agreed with Matt to move on and investigate if it recurs.
 Tester reply updated: `docs/feedback/tao-admin-poc-tester-feedback_Memo_v2.md`.
+
+## 2026-12-02 — Lead (as Data & API): audit counts and CSV export leave news out while news is off
+
+`api/app/auditlog.py`: the shared `query()` excludes the news entries while `FEATURE_NEWS` is off (actions
+`adverse_change`, `news_run`, `news_source_change`, and a `settings_change` whose `detail.key` is `company_feeds`).
+`GET /audit`, `/audit/months` and `/audit/export.csv` all go through it, so the tab badges, the History month
+counts, "newest N of M" and the CSV now match the rows a screen lists. The rows stay stored and are returned again
+with news on. Contract: one sentence added to `Me.features.news`.
+
+Checks: 3 new tests in `api/tests/test_news_switch.py` (off: list, month count and CSV hold the 2 non-news entries
+of 6, a news action asked for by name returns nothing, the export entry records the rows written; the month total
+drops by 4; on: all 6). API 578 passed, 9 skipped; contracts pass. On the local PostgreSQL database, which holds 4
+`news_run` entries and 1 `company_feeds` change: platform 2026-11 count 2, listed 2, CSV 2, no news entry.
+
+Left as is: the admin Audit log still filters news entries in the page as well (now redundant, harmless). An entry
+of another kind whose detail mentions `adverse_media` or `negative_news` (a notification defaults change) still
+shows those kind names in its expanded row.
