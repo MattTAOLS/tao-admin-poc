@@ -2165,3 +2165,36 @@ drops by 4; on: all 6). API 578 passed, 9 skipped; contracts pass. On the local 
 Left as is: the admin Audit log still filters news entries in the page as well (now redundant, harmless). An entry
 of another kind whose detail mentions `adverse_media` or `negative_news` (a notification defaults change) still
 shows those kind names in its expanded row.
+
+## 2026-12-02 — Lead: wave I, the front page (no sign-in yet), merged to `main`
+
+Design: six proposals in `docs/design/` (A to F). Matt signed off F "2050", version 3
+(`tao-admin-poc_Front-Page-F-2050_v3.html`): soft drifting light, a portal with a glass core, the TAO teardrop and
+"A TAO Solutions product" top left.
+
+Decided by Matt, 2026-12-02: no authorization for now; the button lets everyone in; Google sign-in comes after the
+testers' next round. Earlier the same day he had chosen, for the real sign-in: only users added in User management,
+the role switcher kept as a demo mode, Google for TAO staff only at first. That design is parked on the branch
+`parked/google-auth` (contract for `/auth/*`, migration `018_auth_session.sql`, env settings,
+`docs/google-sign-in-setup.md`). None of it is on `main`.
+
+Built (Design System, `web/src/shell/`): `FrontPage.tsx`, `signin.css`, `signin/marks.tsx`, `gate.ts`. The app
+shows the front page until `localStorage['tao.entered']` is `1`; "Continue with Google" sets it and shows the app at
+the address asked for; a `storage` listener keeps tabs in step; "Sign out" is the last item of the role card's menu.
+The page makes no API call. A line under the button says Google sign-in is not switched on yet. Colours are tokens
+mixed with transparency (`color-mix`), the Google mark's four brand colours are the one exception.
+
+QA: `tests/e2e/lib/ui.ts` `enterApp` starts every demo step past the front page; `scripts/lighthouse.mjs` sets the
+key; new step 17. Walkthrough: Journey 12.
+
+Checks: web 1,042 passed, 17 skipped, tsc clean; contracts pass; e2e from a fresh database 44 passed, 8 skipped
+(news), none failed, 15 min 6 s; Lighthouse 100 on the four main pages. Seen in a browser on the local stack:
+front page first on a deep link, the button opens the app there, a new tab goes straight in, Sign out returns every
+tab to the front page, no sideways scroll at 390 px.
+
+Open: "Sign out" sits below the list of sample users, so the menu must be scrolled to reach it. The title's light
+weight of Plus Jakarta Sans is loaded by an `@import` in `signin.css`; `web/index.html` could load it instead. The
+test server (cal-lab101) is not updated by this work.
+
+Testers: `docs/feedback/tao-admin-poc_Test-Checklist_v2.gs` adds a tab "v2 test checklist" to the feedback sheet
+(24 steps in 8 sections, only what changed since the first round).
