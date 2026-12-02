@@ -30,7 +30,7 @@ try {
   const page = ctx.pages()[0] ?? await ctx.newPage()
   for (const p of PAGES) {
     await page.goto(WEB + '/')
-    await page.evaluate(r => localStorage.setItem('tao-admin-poc.role', r), p.role)
+    await page.evaluate(r => { localStorage.setItem('tao-admin-poc.role', r); localStorage.setItem('tao.entered', '1') }, p.role)   // past the front page (wave I)
     const run = await lighthouse(WEB + p.url, { port: PORT, output: 'html', onlyCategories: ['accessibility'], disableStorageReset: true, formFactor: 'desktop',
       screenEmulation: { mobile: false, width: 1440, height: 900, deviceScaleFactor: 1, disabled: false }, logLevel: 'error' })
     const score = Math.round(run.lhr.categories.accessibility.score * 100)

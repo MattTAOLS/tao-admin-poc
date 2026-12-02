@@ -14,8 +14,16 @@ const SHELL: Record<Role, string> = {
   manager_admin: '/manager', manager_viewer: '/manager',
 }
 
+/** The front page (wave I) stands before the app until its button is pressed; the press is remembered for the browser in
+ * localStorage (`tao.entered`), as a real session would be. The demo steps are about the app, so they start past it: the flag is set before every
+ * page load of this tab. Step 17 checks the front page itself and does not call this. */
+export async function enterApp(page: Page) {
+  await page.addInitScript(() => { try { window.localStorage.setItem('tao.entered', '1') } catch { /* storage blocked */ } })
+}
+
 /** Opens the app and switches role through the sidebar user card (the POC role switcher). */
 export async function signInAs(page: Page, role: Role) {
+  await enterApp(page)
   await page.goto('/')
   await switchRole(page, role)
 }
@@ -67,6 +75,7 @@ export function auditRow(page: Page, log: ReturnType<Page['getByRole']>, action:
 /** Wave C: "Sign in as (POC)" a seeded user by name (seed/users.json); the card then shows the name and the app moves
  * to that user's shell. */
 export async function signInAsUser(page: Page, user: { name: string; role: Role }) {
+  await enterApp(page)
   await page.goto('/')
   await page.getByTestId('role-switcher').click()
   // Item names read "A. Patel, TAO Admin (tao_admin)"; "<name>, " is a unique substring.
