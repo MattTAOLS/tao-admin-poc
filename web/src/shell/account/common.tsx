@@ -13,6 +13,8 @@ export const profilePath = (s: ShellId) => (s === 'admin' ? '/admin/settings/pro
 export const notificationsPath = (s: ShellId) => (s === 'admin' ? '/admin/notifications' : `/${s}/notifications`)
 /** Kinds only TAO users receive (decision S3: report_late). */
 export const TAO_ONLY_KINDS: NotificationKind[] = ['report_late']
+/** Kinds that exist only while Me.features.news is on (wave H). While it is off they are not listed, offered or explained. */
+export const NEWS_KINDS: NotificationKind[] = ['adverse_media', 'negative_news']
 
 /** The rows to show when a load of the preferences answers: the answer, with every change the person has made and not
  * yet saved kept on top. `shown` is what the grid holds, `saved` what the last answer said (null before the first). */

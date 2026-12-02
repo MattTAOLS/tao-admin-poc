@@ -6,7 +6,7 @@ the caller may see (partner_filter, visible_programs) and passes them in.
 Months. ratio_history months are 'Jul-26'; everything here speaks 'YYYY-MM'. A publication's ratio month is the last month
 of its ratio_history (MOVE Trust: the collection_period; F-PIL 2.0: one month earlier, the reporting period), so a
 covenant-history cell for month M is "published" when the deal has a publication whose ratio month is M."""
-import calendar, datetime as dt, statistics
+import calendar, datetime as dt, os, statistics
 from zoneinfo import ZoneInfo
 from sqlalchemy import select, func, and_, or_
 from sqlalchemy.orm import Session
@@ -285,6 +285,13 @@ def company_dict(s: Session, c: Company | None, deals: list[Deal], tao: bool, us
 
 
 # ---- per-company news search settings (wave E, decision E7; TAO only) ----
+def news_enabled() -> bool:
+    """Wave H: whether news and adverse media are part of this installation (Me.features.news). Off unless the server runs
+    with FEATURE_NEWS=1 (or true / yes, any case). Read at call time. While off: POST /news/runs and /news/recheck answer
+    409 feeds_off, and no adverse_media or negative_news notification is made or listed. Stored data stays."""
+    return (os.environ.get("FEATURE_NEWS") or "").strip().lower() in ("1", "true", "yes")
+
+
 NEWS_LANGUAGES = ("en", "fr")
 MAX_TERMS = 30
 

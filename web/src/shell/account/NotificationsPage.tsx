@@ -5,9 +5,9 @@ import type { ComponentType } from 'react'
 import { api, refreshUnread } from '../api'
 import { usePageHeader } from '../header'
 import { loadRole } from '../roles'
-import { useSession } from '../session'
+import { useFeature, useSession } from '../session'
 import type { AppNotification, DisplayPrefs, NotificationKind, NotificationTab, NumberFormat, UnreadCount } from '../types'
-import { SignInNote, dayKey, formatAmount, formatDate, formatTime, notificationTarget, periodLabel, profilePath, useShell, withDefaults, type ShellId } from './common'
+import { NEWS_KINDS, SignInNote, dayKey, formatAmount, formatDate, formatTime, notificationTarget, periodLabel, profilePath, useShell, withDefaults, type ShellId } from './common'
 import './account.css'
 
 type KindIcon = ComponentType<{ width?: number; height?: number }>
@@ -73,6 +73,7 @@ export function NotificationsView({ shell, display }: { shell: ShellId; display?
   const [more, setMore] = useState(false)
   const [loadingOlder, setLoadingOlder] = useState(false)
   const { unread, me, features } = useSession()
+  const news = useFeature('news')
   const role = me?.role ?? loadRole()
   const nav = useNavigate()
   const { toast } = useToast()
@@ -138,10 +139,13 @@ export function NotificationsView({ shell, display }: { shell: ShellId; display?
     } catch (e) { toast({ tone: 'bad', title: 'Could not mark them read', message: (e as Error).message }) }
   }
 
+  // While news is off, a notification of a news kind that already exists is not shown (wave H). `items` keeps every
+  // row the API sent, so "Show older" still asks for the right offset.
+  const shownItems = items && !news ? items.filter(n => !NEWS_KINDS.includes(n.kind)) : items
   const groups: { label: string; rows: AppNotification[] }[] = []
-  if (items) {
+  if (shownItems) {
     const today = dayKey(new Date().toISOString(), prefs)
-    for (const n of items) {
+    for (const n of shownItems) {
       const k = dayKey(n.created_at, prefs)
       const label = k === today ? `Today · ${formatDate(n.created_at, prefs)}` : 'Earlier'
       const g = groups.find(x => x.label === label)
@@ -171,7 +175,7 @@ export function NotificationsView({ shell, display }: { shell: ShellId; display?
         <div role="tabpanel" id="ntf-panel" aria-labelledby={`ntf-tab-${tab}`} className="ntf-panel">
           {items === null && <div className="ntf-loading" aria-busy="true"><SkeletonBlock lines={4} /></div>}
           {error && <StatePanel kind="error" message={error} actions={<Button onClick={() => void load()}>Try again</Button>} />}
-          {items && !error && items.length === 0 && (
+          {shownItems && !error && shownItems.length === 0 && (
             <StatePanel kind="empty" title={unreadOnly ? 'No unread notifications' : 'No notifications yet'}
               message={partner ? 'New reports, corrections and covenant changes for the deals you receive appear here.' : 'Mentions, reports that need you and platform events appear here.'} />
           )}
@@ -238,15 +242,25 @@ function Changes({ changes, nf }: { changes: NonNullable<AppNotification['change
 export function HowNotified({ shell }: { shell: ShellId }) {
   const partner = shell !== 'admin'
   const companyAdmin = partner && loadRole().endsWith('_admin')
+  const news = useFeature('news')
   return (
     <Card title="How you are notified" subtitle="Your own setting" className="acct-how">
       <dl className="acct-dl">
         <dt>In the portal</dt>
         <dd>On for every type you keep on in <Link to={profilePath(shell)}>Profile › Notification preferences</Link>. Covenant changes and corrections cannot be switched off.</dd>
-        <dt>Companies you follow</dt>
-        <dd>{partner
-          ? <>Adverse media TAO has reviewed, and negative news, for companies you follow. Shown while TAO has company profiles on.</>
-          : <>Adverse media and negative news for companies you follow, and a late report for deals you receive. They sit under Reports.</>}</dd>
+        {news ? (
+          <>
+            <dt>Companies you follow</dt>
+            <dd>{partner
+              ? <>Adverse media TAO has reviewed, and negative news, for companies you follow. Shown while TAO has company profiles on.</>
+              : <>Adverse media and negative news for companies you follow, and a late report for deals you receive. They sit under Reports.</>}</dd>
+          </>
+        ) : !partner && (
+          <>
+            <dt>Late reports</dt>
+            <dd>A late report for deals you receive. It sits under Reports.</dd>
+          </>
+        )}
         <dt>Email</dt>
         <dd><StatusPill tone="neutral" size="sm">Coming later</StatusPill> The POC does not send email yet; everything arrives here.</dd>
         <dt>Which reports</dt>

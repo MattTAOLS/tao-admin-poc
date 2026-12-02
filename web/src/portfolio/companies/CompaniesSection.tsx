@@ -7,7 +7,7 @@ import { usePublished } from '../data'
 import { useShell } from '../nav'
 import { AdverseCell, DelinquencyCell, NameCell, NewsCell, NewsHeader, StatusCell } from './cells'
 import type { CompanyRow } from './types'
-import { companyLinks, latestMonth, longMonth, programsOf, statusRank, useCompaniesEnabled } from './util'
+import { companyLinks, latestMonth, longMonth, programsOf, statusRank, useCompaniesEnabled, useNewsEnabled } from './util'
 
 export function CompaniesSection() {
   const enabled = useCompaniesEnabled()
@@ -19,6 +19,8 @@ function CompaniesSectionBody() {
   const shell = useShell()
   const L = companyLinks(shell)
   const nav = useNavigate()
+  // Me.features.news off: no news or adverse media column.
+  const news = useNewsEnabled()
   const load = usePublished<CompanyRow[]>('/companies')
   if (load.state === 'no-access' || load.state === 'error') return null
   const rows = load.state === 'ok' ? [...load.data].sort((a, b) => a.name.localeCompare(b.name)) : []
@@ -30,8 +32,10 @@ function CompaniesSectionBody() {
     { key: 'month', header: 'Latest month', sortValue: r => latestMonth(r), render: r => <span className="pf-nowrap">{longMonth(latestMonth(r))}</span> },
     { key: 'status', header: 'Covenant status', sortValue: r => -statusRank(r.status), render: r => <StatusCell r={r} counts={false} /> },
     { key: 'delinquency', header: 'Delinquency', numeric: true, sortValue: r => r.delinquency.max, render: r => <DelinquencyCell d={r.delinquency} /> },
-    { key: 'news', header: <NewsHeader label="News this week" />, numeric: true, sortValue: r => r.news_7d, render: r => <NewsCell n={r.news_7d} /> },
-    { key: 'adverse', header: 'Adverse media', render: r => <AdverseCell a={r.adverse} /> },
+    ...(news ? [
+      { key: 'news', header: <NewsHeader label="News this week" />, numeric: true, sortValue: (r: CompanyRow) => r.news_7d, render: (r: CompanyRow) => <NewsCell n={r.news_7d} /> },
+      { key: 'adverse', header: 'Adverse media', render: (r: CompanyRow) => <AdverseCell a={r.adverse} /> },
+    ] : []),
   ]
   return (
     <Card title="Companies" padding="flush"

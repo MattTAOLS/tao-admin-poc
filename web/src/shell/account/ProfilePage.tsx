@@ -4,9 +4,9 @@ import { Button, Card, DataTable, Field, Input, Select, SkeletonBlock, StatePane
 import { api } from '../api'
 import { usePageHeader } from '../header'
 import { loadRole, roleLabel, type Role } from '../roles'
-import { sessionStore, useSession } from '../session'
+import { sessionStore, useFeature, useSession } from '../session'
 import type { AppUser, AuditRow, DateFormat, Me, MePatch, NotificationKind, NotificationPref, NumberFormat, Subscription } from '../types'
-import { SignInNote, TAO_ONLY_KINDS, formatAmount, formatDate, formatDateTime, keepUnsaved, periodLabel, useShell, withDefaults, type ShellId } from './common'
+import { NEWS_KINDS, SignInNote, TAO_ONLY_KINDS, formatAmount, formatDate, formatDateTime, keepUnsaved, periodLabel, useShell, withDefaults, type ShellId } from './common'
 import './account.css'
 
 const TAO_ROLES: Role[] = ['tao_admin', 'tao_analyst']
@@ -183,6 +183,12 @@ export function PrefsCard({ partner }: { partner: boolean }) {
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const { toast } = useToast()
+  // While news is off the adverse media and negative news rows are not listed (wave H). They stay in `rows` and go back
+  // unchanged on every save: PUT replaces the whole list, and a kind left out would go back to its default. Reset to
+  // defaults sends only those rows, as stored, so everything listed goes back to its default and they stay as they are.
+  const news = useFeature('news')
+  const listed = news ? rows : rows.filter(r => !NEWS_KINDS.includes(r.kind))
+  const resetBody = news ? [] : (saved ?? []).filter(r => NEWS_KINDS.includes(r.kind))
   // Loads in flight. The grid and its buttons are disabled until every one has settled: in development React runs the
   // effect twice, so two answers arrive, and the second used to overwrite a click made after the first.
   const [pending, setPending] = useState(0)
@@ -224,12 +230,12 @@ export function PrefsCard({ partner }: { partner: boolean }) {
   return (
     <Card title="Notification preferences" padding="flush"
       subtitle={partner ? 'Events a partner can receive. Report events come only for the deals you receive.' : 'Report events come only for the deals you receive. Mentions reach you whatever you receive.'}
-      actions={<Button size="sm" variant="ghost" disabled={busy || !saved || !ready} onClick={() => void put([],'Notification settings reset to the defaults')}>Reset to defaults</Button>}>
+      actions={<Button size="sm" variant="ghost" disabled={busy || !saved || !ready} onClick={() => void put(resetBody, 'Notification settings reset to the defaults')}>Reset to defaults</Button>}>
       {error && <StatePanel kind="error" message={error} />}
       {!error && !saved && <div className="acct-pad"><SkeletonBlock lines={4} /></div>}
       {saved && (
         <>
-          <DataTable columns={columns} rows={rows} rowKey={r => r.kind} caption="Notification preferences" density="compact" captionHidden />
+          <DataTable columns={columns} rows={listed} rowKey={r => r.kind} caption="Notification preferences" density="compact" captionHidden />
           <div className="acct-pad">
             <p className="acct-muted">In-app items always arrive at once. Email is coming later: the delivery choice is kept for when it arrives. Covenant changes and corrections cannot be switched off.</p>
             <div className="acct-actions">

@@ -8,6 +8,7 @@ import type { AuditEntry } from '../data'
 
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api } from '@/shell/api'
+import { sessionStore } from '@/shell/session'
 import AuditLogPage, { ACTION_LABEL, adverseDecision, dealLinks, entryChanges, newsSourceSummary, summary, torontoMonth } from '../AuditLogPage'
 import { AUDIT_ACTIONS, PLATFORM_ACTIONS, REPORT_ACTIONS, auditScope } from '../data'
 
@@ -63,7 +64,8 @@ function auditApi() {
   })
 }
 const C = { deals: DEALS, programs: PROGRAMS }
-beforeEach(() => { mockApi.mockReset() })
+// These tests describe the screens with news switched on (Me.features.news).
+beforeEach(() => { sessionStore.set({ features: { companies: true, news: true } }); mockApi.mockReset() })
 
 describe('wave D audit actions', () => {
   it('labels the five new actions and puts them all on the Platform tab', () => {

@@ -68,6 +68,11 @@ export function signalAnchor(anchor: string): string {
   return anchor
 }
 
+/** While Me.features.news is off: the signals without any that come from news or adverse media (by kind, or because
+ * they point at the news or adverse section, which is not on the page then). */
+export const withoutNewsSignals = (signals: WatchSignal[]): WatchSignal[] =>
+  signals.filter(s => s.anchor !== 'news' && s.anchor !== 'adverse' && !/news|adverse/i.test(s.kind))
+
 export function SignalsSection({ signals, period }: { signals: WatchSignal[]; period: string }) {
   // A signal is a link only when its target is on the page (checked after every render, since sections come and go
   // with the data and with "View as partner"); otherwise its title is plain text.

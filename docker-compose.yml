@@ -1,12 +1,14 @@
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment: { POSTGRES_USER: tao, POSTGRES_PASSWORD: tao, POSTGRES_DB: tao_admin }
     ports: ["5432:5432"]
     volumes: ["pgdata:/var/lib/postgresql/data"]          # schema: the API's migration runner (api/app/migrate.py), not initdb
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U tao -d tao_admin"], interval: 5s, timeout: 3s, retries: 20 }
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     ports: ["6379:6379"]
   api:
     build: ./api
@@ -15,6 +17,8 @@ services:
     volumes: ["./api:/app", "./db/migrations:/migrations:ro", "./rules:/app/rules", "./contracts:/app/contracts:ro", "./seed:/app/seed:ro", "./docs/dashboard-json:/app/docs/dashboard-json:ro", "filestore:/data"]
     ports: ["8000:8000"]
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_started } }
+    # Every service restarts unless stopped: the API alone coming back after a reboot, with its database still down,
+    # looped on start-up (seen 2026-12-02).
     # No --reload by default: under the reloader a server process that dies (a native crash was seen once, 2026-12-01)
     # is not started again and the container stays up answering nothing. Without it the container exits and Docker
     # restarts it. PYTHONFAULTHANDLER prints every thread's Python stack on such a crash. For reload while developing:
@@ -24,6 +28,7 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 ${API_RELOAD:-}
   worker:
     build: ./worker
+    restart: unless-stopped
     env_file: .env
     environment: { DATABASE_URL: "postgresql+psycopg://tao:tao@postgres:5432/tao_admin", REDIS_URL: "redis://redis:6379/0", FILE_STORE: /data }
     volumes: ["./worker:/app", "./rules:/app/rules", "./contracts:/app/contracts:ro", "filestore:/data"]
@@ -31,6 +36,7 @@ services:
     command: python main.py
   news:                                                     # wave D: the news worker. Own container and own queue (news);
     build: ./news                                           # it never reads the extraction queue. Needs internet only while
+    restart: unless-stopped
     env_file: .env                                          # company_feeds.enabled is true (default false).
     environment: { DATABASE_URL: "postgresql+psycopg://tao:tao@postgres:5432/tao_admin", REDIS_URL: "redis://redis:6379/0", NEWS_QUEUE: news }
     volumes: ["./news:/app", "./seed:/app/seed:ro"]
@@ -38,6 +44,7 @@ services:
     command: python main.py
   web:
     image: node:22-alpine
+    restart: unless-stopped
     working_dir: /app
     volumes: ["./web:/app", "./contracts:/contracts:ro"]
     ports: ["5173:5173"]

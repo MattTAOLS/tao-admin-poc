@@ -14,6 +14,7 @@ import type { AuditEntry, CovenantDefinition, Deal } from '../data'
 
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api, apiBlob } from '@/shell/api'
+import { sessionStore } from '@/shell/session'
 import SystemSettingsPage from '../SystemSettingsPage'
 import ProgramRecordPage from '../ProgramRecordPage'
 import { newsRunText, summary } from '../AuditLogPage'
@@ -40,7 +41,8 @@ const calendarOrder = () => within(screen.getByRole('table', { name: 'Reporting 
 /** 23:30 in Toronto on 31 October 2026 (EDT, UTC-4): already 1 November in UTC. */
 const LAST_NIGHT_OF_OCTOBER = new Date('2026-11-01T03:30:00Z')
 
-beforeEach(() => { mockApi.mockReset(); mockBlob.mockReset() })
+// These tests describe the screens with news switched on (Me.features.news).
+beforeEach(() => { sessionStore.set({ features: { companies: true, news: true } }); mockApi.mockReset(); mockBlob.mockReset() })
 afterEach(() => { vi.useRealTimers() })
 
 describe('L23 reporting calendar: typing a day', () => {

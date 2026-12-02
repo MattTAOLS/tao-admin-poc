@@ -11,6 +11,7 @@ import type { Deal } from '../data'
 
 vi.mock('@/shell/api', () => ({ api: vi.fn(), apiBlob: vi.fn() }))
 import { api } from '@/shell/api'
+import { sessionStore } from '@/shell/session'
 import SystemSettingsPage from '../SystemSettingsPage'
 import { FEEDS_DEFAULT, asFeeds, describe as describeSetting, feedsErrors, foldRunErrors, runErrorText, runProblemsSummary, settingDiff, timeZones, type NewsRun, type Setting } from '../settings'
 
@@ -54,7 +55,8 @@ const section = () => screen.findByRole('region', { name: /5 · Companies and ne
 const desc = (el: HTMLElement) => document.getElementById(el.getAttribute('aria-describedby') ?? '')!
 const runsTable = () => screen.getByRole('table', { name: 'News runs, newest first' })
 
-beforeEach(() => { mockApi.mockReset() })
+// These tests describe the screens with news switched on (Me.features.news).
+beforeEach(() => { sessionStore.set({ features: { companies: true, news: true } }); mockApi.mockReset() })
 afterEach(() => { vi.useRealTimers() })
 
 describe('company feed helpers', () => {

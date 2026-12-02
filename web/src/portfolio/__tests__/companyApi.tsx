@@ -20,6 +20,8 @@ export const state = {
   shared: ['f-pil-2-0', 'move-trust'],
   /** Me.features.companies for partner roles. */
   partnerFeature: true,
+  /** Me.features.news (server FEATURE_NEWS): the same for every caller. setup() turns it on; setup({ news: false }) off. */
+  news: true,
   following: [] as string[],
   /** Run now on a company profile: 'ok' answers a finished run, 'active' answers 409 run_active. */
   run: 'ok' as 'ok' | 'active',
@@ -54,7 +56,7 @@ export function fakeFetch(input: RequestInfo | URL, init?: RequestInit) {
     return !!c && (tao || (state.partnerFeature && c.deal_slugs.some(s => shared.includes(programOf(s)))))
   }
   let m: RegExpMatchArray | null
-  if (path === '/me') return respond(200, { user: null, role, partner_slug: partner, display: {}, features: { companies: tao || state.partnerFeature } })
+  if (path === '/me') return respond(200, { user: null, role, partner_slug: partner, display: {}, features: { companies: tao || state.partnerFeature, news: state.news } })
   if (path === '/published/portfolio') {
     const pf = apiPortfolio(partner)
     return respond(200, { ...pf, programs: pf.programs.filter(p => shared.includes(p.program!.slug)) })
@@ -132,16 +134,20 @@ export function fakeFetch(input: RequestInfo | URL, init?: RequestInit) {
   return respond(404, { code: 'not_found', message: path })
 }
 
-export function setup() {
+/** Resets the fake API and the session. News and adverse media are on unless `news: false` (Me.features.news, which the
+ * shell reads into the session; here it is put there directly). */
+export function setup({ news = true }: { news?: boolean } = {}) {
+  state.news = news
   state.calls = []; state.shared = ['f-pil-2-0', 'move-trust']; state.partnerFeature = true; state.following = []; state.run = 'ok'; state.unpublished = []; state.runResult = {}; state.runPolls = 0; lastRun = null
   localStorage.clear(); sessionStore.reset()
+  sessionStore.set({ features: { companies: true, news } })
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
 }
 
 /** Signs in as a seed user (session mode `user`), so follow and notes are enabled and X-User is sent. */
 export function signIn(user: Pick<AppUser, 'id' | 'name' | 'role'>, partner: string | null = null) {
   localStorage.setItem('tao-admin-poc.user', user.id)
-  sessionStore.set({ mode: 'user', userId: user.id, me: { user: { ...user, email: 'x@example.com', partner_slug: partner, status: 'active', created_at: '2026-11-01T00:00:00Z' }, role: user.role, partner_slug: partner, display: {}, features: { companies: partner === null || state.partnerFeature } } })
+  sessionStore.set({ mode: 'user', userId: user.id, me: { user: { ...user, email: 'x@example.com', partner_slug: partner, status: 'active', created_at: '2026-11-01T00:00:00Z' }, role: user.role, partner_slug: partner, display: {}, features: { companies: partner === null || state.partnerFeature, news: state.news } } })
 }
 
 export function Where() { const l = useLocation(); return <output data-testid="where">{l.pathname + l.search}</output> }

@@ -11,7 +11,9 @@ export type NumberFormat = '1,234.56' | '1 234,56'
 export type DisplayPrefs = { time_zone?: string; date_format?: DateFormat; number_format?: NumberFormat }
 /** What the shell may show this caller. companies: true for TAO roles; for partner roles, the setting
  * company_profiles_partner_enabled. Required by the contract; featuresOf() in api.ts still reads an older reply without it as all off. */
-export type Features = { companies: boolean }
+/** news (wave H): news and adverse media are part of this installation (server FEATURE_NEWS=1); false hides every news
+ * and adverse media element on every screen. */
+export type Features = { companies: boolean; news: boolean }
 export type Me = { user: AppUser | null; role: Role; partner_slug: string | null; display: DisplayPrefs; features: Features }
 export type MePatch = { name?: string; time_zone?: string; date_format?: DateFormat; number_format?: NumberFormat }
 

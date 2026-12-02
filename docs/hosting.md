@@ -12,7 +12,7 @@ Six Linux containers, started by one compose file.
 | web | built from `deploy/web.Dockerfile` (nginx 1.27) | Serves the built React app and passes `/api/` to the API | `HTTP_PORT` on the host (default 80), the only published port |
 | api | built from `deploy/api.Dockerfile` (Python 3.12) | FastAPI; applies database migrations on start-up | internal 8000 |
 | worker | built from `deploy/worker.Dockerfile` (Python 3.12) | Extracts figures from uploaded SetRep PDFs, runs the validation rules | none |
-| news | built from `deploy/news.Dockerfile` (Python 3.12) | Daily company news and adverse-media search; idle until switched on in System settings | none |
+| news | built from `deploy/news.Dockerfile` (Python 3.12) | Daily company news and adverse-media search. News is hidden in this version: the container runs idle unless `.env` has `FEATURE_NEWS=1` | none |
 | postgres | `postgres:16-alpine` | The database | internal only |
 | redis | `redis:7-alpine` | Job queue for extraction and news | internal only |
 
@@ -60,6 +60,7 @@ Do not expose it to the internet.
 
    - `POSTGRES_PASSWORD`: required. Use letters and digits only.
    - `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`: required for the news check; extraction uses Claude only as a fallback. Same values as the laptop.
+   - `FEATURE_NEWS`: leave unset or `0`. News and adverse media are hidden in this version; `1` shows every news screen again and lets the news worker run (restart `api` and `news` after changing it).
    - `NEWS_SECRET_KEY`: encrypts the client API keys entered under System settings → News sources.
      - **Moving data from the laptop:** copy the laptop's `NEWS_SECRET_KEY` here, or the stored keys cannot be read after the restore and must be entered again.
      - **Starting fresh:** generate one with the command in `.env.production.example`.

@@ -42,9 +42,9 @@ export function EditableValue({ ex, pointer, label, fmt, align = 'end' }: {
   const target = { pointer, label }
   const control = numeric && mode !== 'read' && (
     <span className="rv-ev__ctl">
-      {mode === 'edit' && <button type="button" className="rv-ev__btn" onClick={() => onEdit?.(target)} aria-label={`Edit ${label}`}>Edit</button>}
-      {mode === 'edit' && s && !s.current.correction_id && <button type="button" className="rv-ev__btn" onClick={() => onRevert?.(target, s)} aria-label={`Revert ${label}`}>Revert</button>}
-      {mode === 'correct' && <button type="button" className="rv-ev__btn" onClick={() => onEdit?.(target)} aria-label={`Correct ${label}`}>Correct…</button>}
+      {mode === 'edit' && <button type="button" className="rv-ev__btn" onClick={() => onEdit?.(target)} aria-label={`Edit ${label}`} title="Edit">Edit</button>}
+      {mode === 'edit' && s && !s.current.correction_id && <button type="button" className="rv-ev__btn" onClick={() => onRevert?.(target, s)} aria-label={`Revert ${label}`} title="Revert">Revert</button>}
+      {mode === 'correct' && <button type="button" className="rv-ev__btn" onClick={() => onEdit?.(target)} aria-label={`Correct ${label}`} title="Correct">Correct…</button>}
     </span>
   )
   if (!s) return <span className={'rv-ev rv-ev--' + align}><span className="rv-ev__val">{fmt(raw)}</span>{control}</span>

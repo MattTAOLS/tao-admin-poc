@@ -120,6 +120,9 @@
 .rv-pages input { accent-color: var(--purple); }
 .rv-scroll { overflow-x: auto; max-width: 100%; }
 .rv-scroll .ds-table th { top: 0; }
+/* A grouped table sticks its whole thead (wave G). Inside this scroll wrapper it must stick at the wrapper's top like
+   the plain header above: with the shell's top-bar offset it sat that many pixels down, over the first rows. */
+.rv-scroll .ds-table--grouped .ds-table__head--sticky { top: 0; }
 .rv-choice--off { opacity: .55; cursor: not-allowed; }
 .rv-choice--off:hover { background: transparent; }
 .rv-hint { margin: 0; color: var(--muted); font-size: var(--fs-small); }
@@ -164,11 +167,35 @@
 /* Wave G: the row tables of Extracted values (Roll-forward by month on a Leases deal measured 1,784 px in a 1440 px
    window). Less width with every column kept: a header may wrap (a group's name stays on one line), cells and the
    Edit control are tighter. A number and its Edit control still share one line (the rule above). */
-.rv-rowtable .ds-table th, .rv-rowtable .ds-table th.ds-num { white-space: normal; text-wrap: balance; vertical-align: bottom; padding-left: 8px; padding-right: 8px; }
-.rv-rowtable .ds-table th.ds-table__group { white-space: nowrap; }
-.rv-rowtable .ds-table td { padding-left: 8px; padding-right: 8px; }
+.rv-rowtable .ds-table th, .rv-rowtable .ds-table th.ds-num { white-space: normal; text-wrap: balance; vertical-align: bottom; }
+/* A group's name wraps too: over two columns (Finloc: no other interest) one line of it was wider than both. */
+.rv-rowtable .ds-table th.ds-table__group { white-space: normal; text-wrap: balance; }
+.rv-rowtable .ds-table th, .rv-rowtable .ds-table th.ds-num, .rv-rowtable .ds-table td { padding-left: 6px; padding-right: 6px; }
 .rv-rowtable .ds-table td .rv-ev { column-gap: 2px; }
-.rv-rowtable .ds-table td .rv-ev__btn { padding-left: 2px; padding-right: 2px; }
+/* Wave H: a cell is as wide as its number. Measured 2026-12-01 on TLFC LP: the numbers of the Roll-forward need
+   about 785 px, and the hidden Edit / Correct… button in every cell added 25 to 54 px each (540 px in all). In a row
+   table the control is a 16 px pencil drawn over the gap to the left of the number (this cell's padding and the
+   neighbour's), so it takes no width. It shows on row hover and on focus as before; its name is the aria-label.
+   An edited cell keeps the word buttons in the flow (Edit and Revert beside the Edited marker). */
+.rv-rowtable .ds-table td .rv-ev:not(.rv-ev--edited) > .rv-ev__ctl { position: absolute; right: 100%; top: 50%; transform: translateY(-50%); }
+.rv-rowtable .ds-table td .rv-ev:not(.rv-ev--edited) .rv-ev__btn { font-size: 0; width: 16px; padding: 0; display: inline-grid; place-items: center; border-radius: var(--r-chip); }
+.rv-rowtable .ds-table td .rv-ev:not(.rv-ev--edited) .rv-ev__btn::before { content: ""; width: 12px; height: 12px; background: var(--purple);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L6 13.4 2 14l.6-4z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M11.3 1.3a1 1 0 0 1 1.4 0l2 2a1 1 0 0 1 0 1.4L6 13.4 2 14l.6-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* The Source cell may stack its page chips and its note instead of holding one long line. */
+.rv-rowtable .ds-table td .rv-src { flex-wrap: wrap; white-space: normal; }
+.rv-rowtable .ds-table td .rv-carried { white-space: normal; }
+/* Numbers in the row tables are 12 px (13 px elsewhere): with cents, eleven money columns of a 9-figure deal are
+   about 60 px narrower, which is what lets TLFC LP's Roll-forward fit a 1440 px window. */
+.rv-rowtable .ds-table td { font-size: 12px; }
+/* Header words set a column's least width once the numbers are tight: a little less tracking than the shared table. */
+.rv-rowtable .ds-table th { letter-spacing: .03em; }
+/* The row's Comment button is a speech-bubble mark with its count; its name is the aria-label, the column header is
+   read out and not drawn. */
+.rv-rowtable .ds-table td .rv-cbtn--compact > span:first-child { font-size: 0; width: 14px; height: 14px; background: var(--purple);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H7l-4 3v-3H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H7l-4 3v-3H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.rv-rowtable .ds-table td .rv-cbtn--compact { min-width: 24px; min-height: 24px; justify-content: center; }
 /* The first column (the period) stays in view when the table still scrolls sideways. The cell above it in a group
    header row spans several columns and is left alone. */
 .rv-rowtable--pin .ds-table thead tr:not(.ds-table__groups) > th:first-child,

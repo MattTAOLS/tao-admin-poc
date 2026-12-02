@@ -345,6 +345,13 @@ def company_sweep(s: Session) -> None:
     An adverse item still open when first seen goes to TAO followers (adverse_open:<id>); once reviewed it goes to partner
     followers (adverse_reviewed:<id>). An item dismissed before the sweep saw it goes to nobody."""
     from . import companies
+    if companies.news_enabled():                   # wave H: no adverse_media / negative_news while news is switched off
+        _news_alerts(s)
+    _late_reports(s)
+
+
+def _news_alerts(s: Session) -> None:
+    from . import companies
     names = {c.slug: c.name for c in s.scalars(select(Company)).all()}
     # wave E (E3): the TAO alert when an item opens, and negative_news, need a story the Claude check kept with a confirmed
     # publish date in the last 7 days. The partner alert once a TAO Admin marks an item reviewed needs only a kept story (a
@@ -371,6 +378,10 @@ def company_sweep(s: Session) -> None:
         if key not in sent and _once(s, key):
             to_followers(s, n.company_slug, "negative_news", f"Negative news: {names.get(n.company_slug, n.company_slug)}",
                          f"{n.title}" + (f" ({n.publisher})" if n.publisher else ""), tao=True, partners=True)
+
+
+def _late_reports(s: Session) -> None:
+    from . import companies
     sent = _sent(s, "report_late:")
     for d in s.scalars(select(Deal).order_by(Deal.slug)).all():
         nr = companies.next_report(s, d, companies.latest_pub(s, d.slug))

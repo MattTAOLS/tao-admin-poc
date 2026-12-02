@@ -8,7 +8,13 @@ recheck), then start the day's scheduled run if it is due. Queue messages on the
   - {"type": "test", "provider": "<p>"}: test that provider's stored credentials with one small query and write
     news_source.last_test_* (gives up after TEST_TIMEOUT seconds and records that).
 One run at a time, because the loop is single-threaded. Nothing is searched while company_feeds.enabled is false; a
-recheck run is allowed while it is off (it searches nothing)."""
+recheck run is allowed while it is off (it searches nothing).
+
+Server switch FEATURE_NEWS (wave H; "1", "true" or "yes", any case; anything else or unset is off, the default in this
+version). While it is off the worker stays up and idle: no scheduled run whatever company_feeds says, every queued run
+(manual or recheck) is finished `failed` with NEWS_OFF and nothing fetched or written, and a Test connection message is
+answered with NEWS_OFF without calling the provider. The switch is read from the process environment on every pass and
+every queue message."""
 import concurrent.futures
 import datetime as dt
 import json
@@ -32,6 +38,14 @@ STALE_AFTER = dt.timedelta(minutes=10)   # a running run with no heartbeat for t
 TEST_TIMEOUT = 30
 TEST_QUERY = "equipment leasing"
 TEST_COUNT = 5
+FEATURE_ENV = "FEATURE_NEWS"
+NEWS_OFF = "News is not part of this version (FEATURE_NEWS is off)."
+
+
+def feature_news(env=None):
+    """The server switch, read when called (never cached). env None: the process environment."""
+    env = os.environ if env is None else env
+    return (env.get(FEATURE_ENV) or "").strip().lower() in ("1", "true", "yes")
 
 
 def parse_message(payload):
@@ -117,11 +131,29 @@ class Worker:
             self._fail(run_id, exc)
             return "failed"
 
+    def _refuse_queued(self):
+        """FEATURE_NEWS is off: every queued run is claimed and finished `failed` with NEWS_OFF (code other), nothing
+        fetched, checked or written. Returns the ids refused. A run that cannot be claimed yet stays queued."""
+        with self.eng.connect() as conn:
+            queued = store.queued_runs(conn)
+        refused = []
+        for rid in queued:
+            with self.eng.begin() as conn:
+                claimed = store.claim_run(conn, rid, self.now())
+            if claimed:
+                self._fail(rid, NEWS_OFF)
+                log.info("news run %s not started: %s", rid, NEWS_OFF)
+                refused.append(rid)
+        return refused
+
     def tick(self):
-        """One pass: queued runs (manual, recheck), then the schedule. Returns the ids run, for tests."""
+        """One pass: queued runs (manual, recheck), then the schedule. Returns the ids run, for tests. While
+        FEATURE_NEWS is off: no run starts; returns the queued ids it refused."""
+        self.recover()
+        if not feature_news():
+            return self._refuse_queued()
         cfg = self.config()
         done = []
-        self.recover()
         with self.eng.connect() as conn:
             queued = store.queued_runs(conn)
         for rid in queued:
@@ -191,6 +223,13 @@ class Worker:
         """One queue message. True when the loop should tick (a run id, or anything it does not recognise)."""
         kind, provider = parse_message(payload)
         if kind == "test":
+            if not feature_news():            # no provider call while news is off; say so on the row
+                try:
+                    with self.eng.begin() as conn:
+                        store.set_test_result(conn, provider, self.now(), False, NEWS_OFF)
+                except Exception:
+                    log.exception("news source test %s could not be recorded", provider)
+                return False
             try:
                 self.test_provider(provider)
             except Exception:
@@ -223,8 +262,11 @@ def main():
             log.warning("database not ready (%s); retrying", type(exc).__name__)
             time.sleep(5)
     r = _redis(os.environ.get("REDIS_URL", "redis://localhost:6379/0"))
-    log.info("news worker up; queue %s; source %s; check %s", queue, os.environ.get("NEWS_SOURCE") or "per company_feeds",
-             getattr(check.for_env(os.environ), "mode", "?"))
+    if feature_news():
+        log.info("news worker up; queue %s; source %s; check %s", queue,
+                 os.environ.get("NEWS_SOURCE") or "per company_feeds", getattr(check.for_env(os.environ), "mode", "?"))
+    else:
+        log.info("news worker up and idle: news is off in this version (set %s=1 to switch it on)", FEATURE_ENV)
     last = 0.0
     while True:
         woke = False

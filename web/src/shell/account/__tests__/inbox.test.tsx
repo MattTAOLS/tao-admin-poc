@@ -108,8 +108,8 @@ describe('where Open goes (audit M19, UI half)', () => {
     expect(notificationTarget('/settings/team', 'investor', 'investor_viewer')).toBe('/investor/settings/profile')
     expect(notificationTarget('/admin/reports', 'investor', 'investor_viewer')).toBe('/investor/settings/profile')
     expect(notificationTarget('/nowhere', 'manager', 'manager_admin')).toBe('/manager/settings/profile')
-    expect(notificationTarget('/companies/acme', 'investor', 'investor_viewer', { companies: false })).toBe('/investor/settings/profile')
-    expect(notificationTarget('/companies/acme', 'investor', 'investor_viewer', { companies: true })).toBe('/investor/companies/acme')
+    expect(notificationTarget('/companies/acme', 'investor', 'investor_viewer', { companies: false, news: false })).toBe('/investor/settings/profile')
+    expect(notificationTarget('/companies/acme', 'investor', 'investor_viewer', { companies: true, news: false })).toBe('/investor/companies/acme')
   })
   it('never leaves the app', () => {
     for (const l of ['https://example.com/x', '//example.com/x', 'settings/profile', '', null, undefined]) {

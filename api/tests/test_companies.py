@@ -16,6 +16,7 @@ MONEDA = "f-pil-2-0-moneda-capital-corp"
 INV_ADMIN = {"X-Role": "investor_admin", "X-Partner": "investor"}
 MGR_ADMIN = {"X-Role": "manager_admin", "X-Partner": "manager"}
 PARTNERS = [INV, INV_ADMIN, MGR, MGR_ADMIN]
+pytestmark = pytest.mark.usefixtures("news_on")      # wave H: this module covers news with the switch on (FEATURE_NEWS=1)
 NOTE = "Interest coverage inside the watch band; asked the servicer for Q3 accounts."
 
 
@@ -209,17 +210,17 @@ ROUTES = ["/companies", "/companies/essex-lease-financial-corp", f"/companies/es
 
 def test_partner_roles_get_404_while_profiles_are_off(client, published):
     for h in PARTNERS:
-        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": False}
+        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": False, "news": True}
         for path in ROUTES:
             assert code(client.get(V1 + path, headers=h)) == (404, "not_found"), (h, path)
     for uid in (IA, IV, MA, MV):
         assert code(client.put(V1 + "/companies/tlfc/follow", headers=H(uid))) == (404, "not_found")
         assert code(client.post(V1 + "/companies/tlfc/notes", headers=H(uid), json={"body": "x"})) == (404, "not_found")
     for h in (TAO, ANALYST):
-        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": True}
+        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": True, "news": True}
     profiles_on(client)
     for h in PARTNERS:
-        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": True}
+        assert client.get(V1 + "/me", headers=h).json()["features"] == {"companies": True, "news": True}
         for path in ROUTES[:-1]:
             assert client.get(V1 + path, headers=h).status_code == 200, (h, path)
         assert code(client.get(V1 + ROUTES[-1], headers=h)) == (403, "tao_only")

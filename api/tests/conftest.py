@@ -53,6 +53,18 @@ def queue():
     app.dependency_overrides.pop(jobs.get_queue, None)
 
 
+@pytest.fixture(autouse=True)
+def news_off_by_default(monkeypatch):
+    """Wave H: news and adverse media are off unless the server runs with FEATURE_NEWS=1. Tests of the news routes and the
+    news alerts ask for `news_on`."""
+    monkeypatch.delenv("FEATURE_NEWS", raising=False)
+
+
+@pytest.fixture
+def news_on(news_off_by_default, monkeypatch):
+    monkeypatch.setenv("FEATURE_NEWS", "1")
+
+
 @pytest.fixture
 def client():
     from fastapi.testclient import TestClient

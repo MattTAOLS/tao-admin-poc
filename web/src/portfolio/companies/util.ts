@@ -53,15 +53,26 @@ export function useCompaniesEnabled(): boolean | null {
   return fetched
 }
 
+/** Me.features.news (wave H): news and adverse media are part of this installation (server FEATURE_NEWS=1, the same
+ * for every caller). Read from the session, which holds Me.features in every mode. Unknown (still being read, an older
+ * API, an error) and false read the same: news hidden, and no news or adverse route is called. */
+export function useNewsEnabled(): boolean {
+  const session = useSession()
+  const fromMe = (session.me as { features?: { news?: boolean } } | null)?.features?.news
+  return (session.features?.news ?? fromMe) === true
+}
+
 // ---- List filters (all in the URL) ----
 
 export type StatusFilter = '' | 'breach' | 'watch' | 'ok' | 'flagged'
 export type AdverseFilter = '' | 'to_review' | 'clear' | 'not_screened'
 export type Filters = { q: string; program: string; industry: string; status: StatusFilter; adverse: AdverseFilter; following: boolean }
 
-export function readFilters(s: URLSearchParams): Filters {
+/** `news` false (Me.features.news off): the adverse media filter does not exist, so an old link that carries it loads
+ * the list unfiltered. */
+export function readFilters(s: URLSearchParams, news = true): Filters {
   const st = s.get('status') ?? ''
-  const ad = s.get('adverse') ?? ''
+  const ad = news ? s.get('adverse') ?? '' : ''
   return {
     q: s.get('q') ?? '',
     program: s.get('program') ?? '',
@@ -144,13 +155,13 @@ const cell = (v: unknown) => {
 }
 
 /** CSV of the rows shown, raw numbers (fractions for delinquency), one company per line. Notes only for TAO. */
-export function companiesCsv(rows: CompanyRow[], withNotes: boolean): string {
+export function companiesCsv(rows: CompanyRow[], withNotes: boolean, news = true): string {
   const head = ['Company', 'Deals', 'Programs', 'Industry', 'Latest month', 'Status', 'Breach covenants', 'Watch covenants', 'Balance',
-    'Delinquency min', 'Delinquency max', 'Delinquency direction', 'News 7 days', 'Adverse media', ...(withNotes ? ['Notes'] : [])]
+    'Delinquency min', 'Delinquency max', 'Delinquency direction', ...(news ? ['News 7 days', 'Adverse media'] : []), ...(withNotes ? ['Notes'] : [])]
   const lines = rows.map(r => [
     r.name, r.deals.map(d => d.deal_name).join('; '), programsOf(r).join('; '), r.industry ?? '', latestMonth(r) ?? '',
     r.status ? STATUS_WORD[r.status] : 'Not published', r.breach, r.watch, r.balance ?? '',
-    r.delinquency.min ?? '', r.delinquency.max ?? '', r.delinquency.direction ?? '', r.news_7d, ADVERSE_WORD(r.adverse),
+    r.delinquency.min ?? '', r.delinquency.max ?? '', r.delinquency.direction ?? '', ...(news ? [r.news_7d, ADVERSE_WORD(r.adverse)] : []),
     ...(withNotes ? [r.notes ?? 0] : []),
   ])
   return [head, ...lines].map(l => l.map(cell).join(',')).join('\r\n') + '\r\n'

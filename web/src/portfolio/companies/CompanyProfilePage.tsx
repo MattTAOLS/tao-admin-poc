@@ -17,11 +17,11 @@ import { AdverseDialog, ContactDialog, EditRecordDialog, RemoveContactDialog, ty
 import { NotesSection } from './notes'
 import {
   AdverseSection, BalanceChartSection, BalanceSection, CovenantFocus, CovenantHistorySection, DocumentsSection, KpiSection, LossSection, NewsSection,
-  PerformanceSection, RestatementsSection, Section, SignalsSection, featuredSeries, type Compare,
+  PerformanceSection, RestatementsSection, Section, SignalsSection, featuredSeries, withoutNewsSignals, type Compare,
 } from './sections'
 import { problemDetails, problemSentences } from './runErrors'
 import type { AdverseItem, Company, CompanyContact, CompanyDealRef, CompanyInsights, CompanyNewsSearch, CompanyNote, CompanyRow, NewsItem, NewsRun, TaoUser } from './types'
-import { LANGUAGE_WORD, companyLinks, errText, fmtDay, useCaller, useCompaniesEnabled } from './util'
+import { LANGUAGE_WORD, companyLinks, errText, fmtDay, useCaller, useCompaniesEnabled, useNewsEnabled } from './util'
 import './companies.css'
 
 export default function CompanyProfilePage() {
@@ -83,6 +83,8 @@ function Profile({ initial }: { initial: Company }) {
   const CL = companyLinks(shell)
   const { toast } = useToast()
   const { tao, admin, user, signedIn } = useCaller()
+  // Me.features.news (wave H). Off: the page has no news or adverse media part and calls no news or adverse route.
+  const newsOn = useNewsEnabled()
   const [company, setCompany] = useState(initial)
   const [search, setSearch] = useSearchParams()
   const [asPartner, setAsPartner] = useState(false)
@@ -112,9 +114,10 @@ function Profile({ initial }: { initial: Company }) {
   const [ins] = useGet<CompanyInsights>(ref && published ? `/companies/${enc}/deals/${encodeURIComponent(ref.deal_slug)}/insights` : null)
   // TAO only: "Show excluded" adds the stories the check excluded and those awaiting it (include=all). Never sent for
   // partners or under "View as partner".
-  const [news] = useGet<NewsItem[]>(`/companies/${enc}/news?days=30${!partnerView && showExcluded ? '&include=all' : ''}`, newsReload)
-  const [adverse, setAdverse] = useGet<AdverseItem[]>(`/companies/${enc}/adverse`, newsReload)
-  const [rows] = useGet<CompanyRow[]>('/companies', newsReload)
+  const [news] = useGet<NewsItem[]>(newsOn ? `/companies/${enc}/news?days=30${!partnerView && showExcluded ? '&include=all' : ''}` : null, newsReload)
+  const [adverse, setAdverse] = useGet<AdverseItem[]>(newsOn ? `/companies/${enc}/adverse` : null, newsReload)
+  // The list row is read only for its adverse media state, so not at all while news is off.
+  const [rows] = useGet<CompanyRow[]>(newsOn ? '/companies' : null, newsReload)
 
   const runNow = async () => {
     setRun({ busy: true, tone: null, message: RUN_BUSY })
@@ -241,7 +244,7 @@ function Profile({ initial }: { initial: Company }) {
               <dd>{nr ? <>{formatPeriod(nr.period)} report, expected by {fmtDay(nr.due_on)}{nr.late && <> · <StatusWord status="BREACH" /> <span className="pf-strong">Late, {nr.business_days_late} business day{nr.business_days_late === 1 ? '' : 's'}</span></>}</> : <span className="co-notset">No expected day set</span>}</dd>
               {!partnerView && <><dt>TAO relationship owner</dt><dd>{company.owner ? company.owner.name : notSet}</dd></>}
               {company.aliases.length > 0 && <><dt>Also known as</dt><dd>{company.aliases.join(', ')}</dd></>}
-              {!partnerView && company.news_search && <><dt>News search <StatusPill tone="dpv" size="sm">TAO only</StatusPill></dt><dd><NewsSearchSummary s={company.news_search} /></dd></>}
+              {newsOn && !partnerView && company.news_search && <><dt>News search <StatusPill tone="dpv" size="sm">TAO only</StatusPill></dt><dd><NewsSearchSummary s={company.news_search} /></dd></>}
             </dl>
           </div>
         </div>
@@ -258,7 +261,7 @@ function Profile({ initial }: { initial: Company }) {
               : ins === 'error' ? <StatePanel kind="error" title="Insights not available" message="The computed sections (signals, charts, covenant history) could not be loaded." />
               : insights && (
                 <>
-                  <SignalsSection signals={insights.signals} period={ref.latest_period!} />
+                  <SignalsSection signals={newsOn ? insights.signals : withoutNewsSignals(insights.signals)} period={ref.latest_period!} />
                   <PerformanceSection ins={insights} dealLabel={dealLabel} compare={compare} setCompare={setCompare} exclude={focus?.s.metric} />
                   <div className="co-sectiongrid">
                     <LossSection ins={insights} dealLabel={dealLabel} />
@@ -278,18 +281,28 @@ function Profile({ initial }: { initial: Company }) {
           </>
         )}
 
-      <NewsSection items={news} screened={row ? row.adverse.state !== 'not_screened' : null}
-        taoView={!partnerView} showExcluded={showExcluded} onShowExcluded={setShowExcluded}
-        run={admin && !asPartner ? { ...run, onRun: runNow } : undefined} />
-      <AdverseSection items={adverse} row={row} partnerView={partnerView} admin={admin} onAct={(item, action) => setActing({ item, action })} />
+      {newsOn && (
+        <>
+          <NewsSection items={news} screened={row ? row.adverse.state !== 'not_screened' : null}
+            taoView={!partnerView} showExcluded={showExcluded} onShowExcluded={setShowExcluded}
+            run={admin && !asPartner ? { ...run, onRun: runNow } : undefined} />
+          <AdverseSection items={adverse} row={row} partnerView={partnerView} admin={admin} onAct={(item, action) => setActing({ item, action })} />
+        </>
+      )}
 
-      <Section id="alerts" title="Watchlist and alerts" subtitle="Per person. Following adds this company to your watchlist and turns on its alerts.">
+      {/* While news is off, following is a watchlist only: nothing here says what it sends. */}
+      <Section id="alerts" title={newsOn ? 'Watchlist and alerts' : 'Watchlist'}
+        subtitle={newsOn ? 'Per person. Following adds this company to your watchlist and turns on its alerts.' : 'Per person. Following adds this company to your watchlist.'}>
         <div className="co-alerts">
           <FollowStar variant="button" slug={slug} name={company.name} following={company.following} signedIn={signedIn}
             onChange={following => setCompany(c => ({ ...c, following }))} />
-          <span>{company.following ? 'You get adverse media and negative news alerts for this company in Notifications.' : 'Follow to get adverse media and negative news alerts in Notifications.'}</span>
-          <Link to={CL.profileSettings()}>Profile › Notification preferences</Link>
-          <span className="co-later">Email: coming later</span>
+          {newsOn ? (
+            <>
+              <span>{company.following ? 'You get adverse media and negative news alerts for this company in Notifications.' : 'Follow to get adverse media and negative news alerts in Notifications.'}</span>
+              <Link to={CL.profileSettings()}>Profile › Notification preferences</Link>
+              <span className="co-later">Email: coming later</span>
+            </>
+          ) : <span>{company.following ? 'This company is on your watchlist.' : 'Follow to add this company to your watchlist.'}</span>}
         </div>
         {!signedIn && <p className="co-hint">Following needs a signed-in user. Use “Sign in as (POC)” in the sidebar.</p>}
       </Section>
@@ -308,7 +321,7 @@ function Profile({ initial }: { initial: Company }) {
 
       {d && <DocumentsSection d={d} tao={tao} href={tao ? CL.reports() : CL.dataRoom()} linkLabel={tao ? 'Reports library' : 'Data room'} />}
 
-      {editing && <EditRecordDialog company={company} users={users === 'error' ? null : taoUsers} deals={dealOptions}
+      {editing && <EditRecordDialog company={company} users={users === 'error' ? null : taoUsers} deals={dealOptions} news={newsOn}
         onClose={() => setEditing(false)}
         onSaved={c => { setCompany(c); setEditing(false); toast({ tone: 'ok', title: 'Record saved', message: 'The change is in the audit log.' }) }} />}
       {contact && <ContactDialog slug={slug} contact={contact === 'new' ? null : contact} onClose={() => setContact(null)}
@@ -318,7 +331,7 @@ function Profile({ initial }: { initial: Company }) {
         }} />}
       {removing && <RemoveContactDialog contact={removing} onClose={() => setRemoving(null)}
         onRemoved={() => { setCompany(x => ({ ...x, contacts: x.contacts.filter(y => y.id !== removing.id) })); setRemoving(null); toast({ tone: 'ok', title: 'Contact removed' }) }} />}
-      {acting && <AdverseDialog item={acting.item} action={acting.action} onClose={() => setActing(null)}
+      {newsOn && acting && <AdverseDialog item={acting.item} action={acting.action} onClose={() => setActing(null)}
         onDone={a => { setAdverse(list => list.map(x => (x.id === a.id ? a : x))); setActing(null); toast({ tone: 'ok', title: acting.action === 'review' ? 'Marked reviewed' : 'Dismissed' }) }} />}
     </div>
   )

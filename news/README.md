@@ -6,6 +6,33 @@ extraction, the extraction queue or uploads. Briefs: `news/CLAUDE.md` (waves D a
 `docs/phase2/tao-admin-poc-news_Architecture_v1.md`. Contract: `contracts/openapi.yaml` (NewsItem, AdverseItem, NewsRun,
 NewsSource, Setting `company_feeds`). Tables: `db/migrations/012_wave_d_companies.sql` and `013_wave_e_news.sql`.
 
+## News is off in this version (wave H)
+
+Decision (Matt, 2026-12-01): news and adverse media are hidden in this version, because the free sources find too little
+(the GDELT measurement under "GDELT pacing" below). The code stays. One server switch brings it back: the environment
+variable `FEATURE_NEWS`, read by the API and by this worker. On is `1`, `true` or `yes` (any case); anything else, or
+unset, is off.
+
+To switch it on: put `FEATURE_NEWS=1` in `.env` and restart the `api` and `news` containers (both have
+`env_file: .env`). Test stacks add `-f scripts/compose.feature-news.yml`, which sets it to 1 for both.
+
+While it is off the worker (`main.feature_news`, read from the process environment on every pass and every queue
+message):
+
+- logs one line at start ("news worker up and idle: news is off in this version") and stays up, so the container
+  does not restart in a loop;
+- starts no scheduled run, whatever `company_feeds.enabled` says;
+- finishes every queued run (Run now, Run now for one company, Re-check stories) as `failed` with one error,
+  `{company_slug: null, source: "worker", code: "other", message: "News is not part of this version (FEATURE_NEWS is
+  off)."}`, counts 0. Nothing is fetched or checked, and no `news_item` or `adverse_item` row is written or changed;
+- answers a Test connection message without calling the provider: `last_test_ok` false, `last_test_message` the same
+  sentence;
+- still marks a `running` run with a heartbeat older than 10 minutes `failed` (a run cut off by the restart that
+  switched news off), so no row stays `running` for ever.
+
+While it is on, everything below applies unchanged. The tests switch it on for every test (`tests/conftest.py:
+news_on`); `tests/test_feature_switch.py` covers both states.
+
 ## How it runs
 
 `python main.py` (the compose service `news`). Every minute, and whenever the queue wakes it, the worker:
