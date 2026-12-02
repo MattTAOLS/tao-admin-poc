@@ -86,3 +86,10 @@ export async function findings(id: string): Promise<any[]> {
 export async function audit(uploadId?: string): Promise<any[]> {
   return (await tao.get(`/audit${uploadId ? `?upload_id=${uploadId}` : ''}`)).body
 }
+
+/** Wave H: news and adverse media are part of the installation only while the server runs with FEATURE_NEWS=1
+ * (Me.features.news). They are hidden by default; the news steps skip then, and step 16 checks nothing shows. */
+export const NEWS_OFF = 'news and adverse media are hidden in this version (FEATURE_NEWS is off; add scripts/compose.feature-news.yml to run this step)'
+export async function newsOn(): Promise<boolean> {
+  return (await tao.get('/me')).body?.features?.news === true
+}

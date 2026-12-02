@@ -2107,3 +2107,44 @@ Open:
 - `news/CLAUDE.md` still describes the old retry rule. `column-group` test id is set by a layout effect in
   `RowTable`; a test-id option on the DataTable group header would replace it.
 - Draft reply to the testers: `docs/feedback/tao-admin-poc-tester-feedback_Memo_v1.md`.
+
+## 2026-12-02 — Lead: wave H, review Roll-forward width and news hidden, on `integration/wave-h`
+
+**Review Roll-forward fits (Matt, 2026-12-01: "fix the width").** Measured in a browser at 1440 x 900: the numbers
+of TLFC LP's Roll-forward need about 785 px; the hidden Edit / Correct… button in every number cell added 25 to
+54 px each (540 px), and the Source column was 152 px for a 34 px chip. Changed in `web/src/review/review.css`
+(Lead seam, with `title` on the buttons in `EditValue.tsx` and a hidden Comments header in `ExtractedValues.tsx`):
+the control in a row table is a 16 px pencil drawn over the gap left of the number (no width; shown on row hover
+and focus; the name stays the aria-label); cell padding 6 px; numbers 12 px in row tables; the Source note and the
+group heading wrap; the row Comment button is a speech-bubble mark. Result: TLFC LP 1,811 to 1,110 px, Finloc
+1,820 to 1,110, TLFC (Leases) 1,550 to 1,110, Dynamic 1,267 to 1,110; every other table on the page already fit.
+Also fixed, found while checking: inside `.rv-scroll` the grouped header (wave G) kept the shell's top-bar offset
+and sat that many pixels down, over the first rows. This was on `main` since the wave G merge.
+
+**News hidden (Matt, 2026-12-01).** Contract: `Me.features.news`, false unless the server runs with
+`FEATURE_NEWS=1` (`.env`; `scripts/compose.feature-news.yml` for test stacks). While false:
+- API: `POST /news/runs` and `/news/recheck` answer 409 `feeds_off` and write nothing; no `adverse_media` or
+  `negative_news` notification is created, and stored ones are not listed or counted. Read routes are unchanged.
+- News worker: starts no run, refuses queued runs with one `other` error, calls no source, stays up idle.
+- Shell: `useFeature('news')` (`@/shell/session`); Notifications, Profile and Help show and say nothing about news;
+  hidden preference rows are sent back unchanged on save.
+- UI-Admin: System settings has no News sources, daily search, runs or Re-check (section 5 is "Companies"); the
+  Audit log offers and lists no news action; hidden notification defaults are saved back unchanged.
+- UI-Partner: Companies has no news or adverse media column, filter, tile or CSV column; the company profile has no
+  Latest news, Adverse media screening, Run now or news search fields; Edit record never sends `news_search`;
+  no page asks a news or adverse route.
+With the switch on every screen is as before; the existing news tests run with it on.
+
+Also: every service in `docker-compose.yml` now has `restart: unless-stopped`. With the policy on the API alone,
+after a reboot the API came back without its database and looped on start-up.
+
+Checks on the merge: web 1,023 passed, 17 skipped, tsc clean; API 575 passed, 9 skipped; news 328 passed;
+contracts pass. e2e, fresh database, news off: 42 passed, 8 skipped (12c, 12g, 13a to 13f); new step 16 (news
+hidden on every screen, no request to a news route, runs refused) passed alone afterwards. Not run: e2e with news
+on after these changes; rules and extraction suites (not touched); Lighthouse.
+
+Open: Audit log month counts and CSV export still include news entries where a database holds them (server
+side). `POST /news/sources/{provider}/test` and `PUT /news/sources/{provider}` still answer while news is off (no
+screen reaches them). The pencil sits directly against the neighbouring number on the widest cells of TLFC LP.
+The API crash cause stays unknown; agreed with Matt to move on and investigate if it recurs.
+Tester reply updated: `docs/feedback/tao-admin-poc-tester-feedback_Memo_v2.md`.

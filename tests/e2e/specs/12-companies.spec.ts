@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { Api } from '../lib/api'
+import { Api, NEWS_OFF, newsOn } from '../lib/api'
 import { DEALS, MOVE, STEP9, STEP12, USERS, referenceDeal } from '../lib/facts'
 import { programPartners } from '../lib/tenancy'
 import { pageTitle, shot, signInAsUser } from '../lib/ui'
@@ -216,6 +216,7 @@ test('step 12b: Essex profile: KPIs from the July 2026 object, what to watch, me
 })
 
 test('step 12c: news and adverse media: feed on, Run now on the fixture, sentiment, review and dismiss, audit, analyst 403', async ({ page }) => {
+  test.skip(!(await newsOn()), NEWS_OFF)
   test.setTimeout(6 * 60_000)
   // The feed is off by default: Run now is refused.
   const off = await patel.post('/news/runs')
@@ -418,14 +419,17 @@ test('step 12e: partner: no Companies while off; on with a reason, the investor 
   await expect(page.getByRole('group', { name: 'View as' })).toHaveCount(0)
   await expect(section(page, 'record')).not.toContainText('TAO relationship owner')
   await expect(page.getByText('TAO only')).toHaveCount(0)
-  const adv = section(page, 'adverse')
-  await expect(adv.getByRole('row').filter({ hasText: S.fixture.essexTitle })).toContainText('Reviewed')
-  await expect(adv.getByRole('button', { name: /^(Mark reviewed|Dismiss): / })).toHaveCount(0)
+  const news = await newsOn()
+  if (news) {
+    const adv = section(page, 'adverse')
+    await expect(adv.getByRole('row').filter({ hasText: S.fixture.essexTitle })).toContainText('Reviewed')
+    await expect(adv.getByRole('button', { name: /^(Mark reviewed|Dismiss): / })).toHaveCount(0)
+  } else await expect(section(page, 'adverse')).toHaveCount(0)
   await expect(page.getByText(S.note)).toHaveCount(0)
   await shot(page, '12-partner-profile', { fullPage: true })
 
   // Adverse states through the API: reviewed only. Moneda's item is dismissed and VCC IV's two are open: none shows.
-  expect(((await alvarez.get(`/companies/${S.essex.slug}/adverse`)).body as any[]).map(a => a.state)).toEqual(['reviewed'])
+  expect(((await alvarez.get(`/companies/${S.essex.slug}/adverse`)).body as any[]).map(a => a.state)).toEqual(news ? ['reviewed'] : [])
   expect((await alvarez.get(`/companies/${S.moneda.slug}/adverse`)).body).toEqual([])
   expect((await alvarez.get(`/companies/${S.vcc.slug}/adverse`)).body).toEqual([])
   expect((await alvarez.get(`/companies/${S.essex.slug}`)).body.owner).toBeNull()
@@ -490,6 +494,7 @@ test('step 12f: record: A. Patel edits industry and HQ with a reason and adds a 
 })
 
 test('step 12g: System settings lists the news runs, with the manual run from 12c', async ({ page }) => {
+  test.skip(!(await newsOn()), NEWS_OFF)
   const run = ((await patel.get('/news/runs')).body as any[]).find(r => r.trigger === 'manual' && r.status === 'ok')
   expect(run).toBeTruthy()
   expect((await moreau.get('/news/runs')).status).toBe(200)

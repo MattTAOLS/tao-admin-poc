@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Response } from '@playwright/test'
-import { Api } from '../lib/api'
+import { Api, NEWS_OFF, newsOn } from '../lib/api'
 import { STEP12, STEP13, USERS } from '../lib/facts'
 import { pageTitle, shot, signInAsUser } from '../lib/ui'
 
@@ -11,6 +11,7 @@ import { pageTitle, shot, signInAsUser } from '../lib/ui'
  * fixture run done, company pages on for partners). The stack must run the news worker on its fixture
  * (`-f scripts/compose.news-fixture.yml`), which also puts the Claude check in fixture mode (no API call). */
 test.describe.configure({ mode: 'serial' })
+test.beforeEach(async () => { test.skip(!(await newsOn()), NEWS_OFF) })
 
 type U = (typeof USERS)[keyof typeof USERS]
 const as = (u: U) => new Api(u.role as any, undefined, u.id)

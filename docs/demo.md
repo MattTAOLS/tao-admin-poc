@@ -19,7 +19,7 @@ docker compose exec api python -m app.seed  # Git Bash: prefix MSYS_NO_PATHCONV=
 cd tests/e2e
 npm ci
 npx playwright install chromium
-npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-15, 40-70 minutes on a busy host
+npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-16 (news steps skipped), 40-70 minutes on a busy host
 npm run lighthouse                          # optional: accessibility on the four main pages, after test:e2e
 ```
 
@@ -405,6 +405,11 @@ Platform tab.
 
 ### Step 12. Companies, the company profile, news and adverse media
 
+> **News is hidden in this version (wave H, 2026-12-01).** Steps 12c and 12g and all of step 13 run only on a stack
+> started with `scripts/compose.feature-news.yml` (`FEATURE_NEWS=1`). On the default stack they are skipped, the
+> screenshots `12-news-*`, `12-adverse-*`, `12-audit-adverse` and `13-*` are not retaken, and step 16 checks that no
+> screen shows news. The text below describes the screens as they are with news switched on.
+
 Wave D groups the deals by lending company: ten companies over the twelve deals (`seed/companies.json`), TLFC being
 one company with three MOVE Trust deals. Every figure on the company pages comes from the published deal objects. The
 news worker runs on its labelled test fixture (`scripts/compose.news-fixture.yml`): every headline starts with "Test
@@ -487,6 +492,8 @@ changed fields, and a `contact_added` entry. J. Moreau sees no Edit record or Ad
 ## Journey 8 — news screening, version 2 (phase 2, wave E)
 
 ### Step 13. News sources, checked stories, and the re-check
+
+> Skipped on the default stack: news is hidden in this version. See the note under step 12.
 
 Wave E puts every story through a date check and a mandatory Claude check, and adds paid sources with the client's
 own keys (`docs/phase2/tao-admin-poc-news_Architecture_v1.md`). On the fixture stack the check is the labelled answer
@@ -681,6 +688,41 @@ API, with a reason, so a second `master_change` entry records the reset.
 Not covered by a test: the news run message for a source that asks us to slow down. The demo stack reads news from
 the fixture, which never rate-limits; the message is covered by the UI unit tests.
 
+## Journey 11 — news hidden (wave H)
+
+### Step 16. No screen shows news or adverse media
+
+`specs/16-news-hidden.spec.ts`. Decided by Matt on 2026-12-01: the free news source finds too little, so news and
+adverse media are not shown in this version. The code stays. One server setting, `FEATURE_NEWS=1` in `.env`, brings
+every screen back; `GET /me` reports it as `features.news`.
+
+With the switch off (the default):
+
+- `features.news` is false for TAO Admin, TAO Analyst, Investor and Manager.
+- Run now, Run now for one company and Re-check stories are refused (409 `feeds_off`, "News is not part of this
+  version.") and write no run. The news worker starts no run and logs that it is idle.
+- Companies has no news or adverse media column, filter or tile. An old link with the adverse media filter lists all
+  10 companies.
+
+![Companies without news](demo/16-companies-no-news.png)
+
+- A company profile has no Latest news and no Adverse media screening section, no Run now and no news search words
+  in the record.
+
+![Company profile without news](demo/16-company-profile-no-news.png)
+
+- System settings has no News sources, daily search, runs list or Re-check. Section 5 is "Companies" with the one
+  switch for partner access.
+
+![System settings without news](demo/16-system-settings-no-news.png)
+
+- The Audit log's Action filter offers no news action; Profile, Notifications and Help say nothing about news or
+  adverse media, for TAO and for the investor.
+- Across all of those pages the browser made no request to a news or adverse media route.
+
+Not checked by this step: the Audit log's month counts and its CSV export come from the server and still include
+news entries where a database already holds them. A fresh installation has none.
+
 ## Acceptance (build plan), measured 2026-11-04
 
 Two runs on the QA stack (Windows 11, Docker Desktop), each from `docker compose down -v`, then `up -d` (images
@@ -759,3 +801,15 @@ tables on them, labels wait, Profile fix, R24, R23 stable fields, API and news c
 database: 50 of 50, tests 15 min 0 s. No spec changed. Screenshots retaken by that run. The R11 change (32ea6e8)
 was merged after it and is covered by the rules suite, not by a second e2e run. Lighthouse accessibility after the
 run: 100 on the TAO Admin dashboard, the Review report, the Portfolio executive summary and the Deal page.
+
+**Wave H runs, 2026-12-02.** On `integration/wave-h`, private stack, fresh database, news off (the default): 42
+passed and 8 skipped (12c, 12g, 13a to 13f) in 16 min 54 s; step 16 then passed alone on the same database after a
+fix to the spec itself (it asked for notifications without a user). No full run with news on was made after wave H;
+the news steps last ran on 2026-12-01 (wave G, 50 of 50). Two earlier attempts were lost to the computer going to
+sleep mid-run (one step shows 1.3 hours against a 15-minute limit). After a Docker restart `localhost` did not reach
+the published ports while `127.0.0.1` did, so this run used `E2E_WEB_URL=http://127.0.0.1:15600` and
+`E2E_API_URL=http://127.0.0.1:18600`.
+
+Review Roll-forward width, measured in the browser at 1440 x 900 before and after (space for the table: 1,110 px):
+TLFC LP 1,811 to 1,110, Finloc 1,820 to 1,110, TLFC (Leases) 1,550 to 1,110, Dynamic 1,267 to 1,110. No sideways
+scroll on any of the five deals measured (Moneda too).
