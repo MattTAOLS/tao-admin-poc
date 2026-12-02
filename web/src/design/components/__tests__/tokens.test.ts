@@ -19,6 +19,9 @@ function walk(dir: string): string[] {
 }
 const files = [...walk(resolve(web, 'src/design')), ...walk(resolve(web, 'src/shell'))]
 const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+// The one exception: the Google "G" keeps Google's four brand colours (shell/signin/marks.tsx). Nothing else may.
+const GOOGLE = ['#EA4335', '#4285F4', '#FBBC05', '#34A853']
+const allowed = (rel: string, hit: string) => rel === 'src/shell/signin/marks.tsx' && GOOGLE.includes(hit)
 
 describe('tokens only', () => {
   it('finds the files it guards', () => { expect(files.length).toBeGreaterThan(10) })
@@ -34,7 +37,7 @@ describe('tokens only', () => {
         ...src.matchAll(/(?:color|background|border(?:-[a-z]+)?|fill|stroke)\s*:\s*['"]?(white|black|red|green|blue|gray|grey|purple|orange|yellow)\b/gi),
       ].map(m => m[0])
       // '#' followed by digits inside JSX text such as "#1" is not a colour; only flag hex-looking runs of 3, 4, 6 or 8.
-      const real = hits.filter(h => !h.startsWith('#') || [4, 5, 7, 9].includes(h.length))
+      const real = hits.filter(h => !h.startsWith('#') || [4, 5, 7, 9].includes(h.length)).filter(h => !allowed(rel, h))
       expect(real, `raw colours in ${rel}`).toEqual([])
     })
     it(`${rel} only references defined tokens`, () => {

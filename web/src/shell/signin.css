@@ -1,0 +1,104 @@
+/* The front page (design F 2050 v3: docs/design/tao-admin-poc_Front-Page-F-2050_v3.html).
+   Colours: tokens from contracts/tokens.css. The design's translucent whites and purple glows have no token, so they
+   are built here, and only here, from the token colours with color-mix(token N%, transparent), which is the design's
+   rgba value at alpha N. The four Google brand colours live in signin/marks.tsx.
+   The light 300 weight of Plus Jakarta Sans ("Admin" in the title) is loaded here because the app's index.html does
+   not load it. */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300&display=swap');
+
+.si-page { position: relative; min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; overflow-x: hidden; isolation: isolate;
+  font: 14px/1.5 var(--font); color: var(--indigo);
+  background: linear-gradient(165deg, var(--cream) 0%, var(--lav) 55%, var(--lav-2) 100%); }
+.si-page *, .si-page *::before, .si-page *::after { box-sizing: border-box; }
+
+/* Slow light: three soft fields drifting behind frosted glass. The layer clips them, so they never add scroll. */
+.si-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.si-light { position: absolute; border-radius: 50%; filter: blur(70px); will-change: transform; }
+.si-l1 { width: 560px; height: 560px; left: 8%; top: 4%; background: color-mix(in srgb, var(--purple) 30%, transparent); animation: si-drift1 26s var(--ease) infinite alternate; }
+.si-l2 { width: 640px; height: 640px; right: 2%; bottom: -12%; background: color-mix(in srgb, var(--purple-700) 22%, transparent); animation: si-drift2 32s var(--ease) infinite alternate; }
+.si-l3 { width: 420px; height: 420px; right: 22%; top: 8%; background: color-mix(in srgb, var(--cream) 95%, transparent); animation: si-drift3 22s var(--ease) infinite alternate; }
+@keyframes si-drift1 { to { transform: translate(90px, 70px) scale(1.12); } }
+@keyframes si-drift2 { to { transform: translate(-110px, -60px) scale(1.08); } }
+@keyframes si-drift3 { to { transform: translate(-70px, 90px) scale(.92); } }
+.si-bg::after { content: ""; position: absolute; inset: 0; -webkit-backdrop-filter: blur(30px) saturate(1.1); backdrop-filter: blur(30px) saturate(1.1); background: color-mix(in srgb, var(--cream) 28%, transparent); }
+
+/* Top left: who makes it */
+.si-maker { display: flex; align-items: center; gap: 12px; padding: 28px 36px 0; }
+.si-maker svg { height: 44px; width: auto; display: block; flex: none; fill: var(--text); }
+.si-maker span { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+.si-maker b { color: var(--indigo); font-weight: 600; }
+
+.si-centre { display: grid; place-items: center; padding: 8px 24px 40px; min-width: 0; }
+.si-portal { text-align: center; width: min(400px, 100%); }
+
+/* The portal: a breathing core of light inside a dial, arcs and two slow orbits */
+.si-orbit { position: relative; width: 360px; height: 360px; max-width: 100%; margin: 0 auto 6px; display: grid; place-items: center; }
+.si-orbit > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.si-tick { stroke: var(--indigo); }
+.si-tick5 { stroke: var(--purple); }
+.si-stop-purple { stop-color: var(--purple); }
+.si-stop-indigo { stop-color: var(--indigo); }
+.si-dial { animation: si-spin 120s linear infinite; transform-origin: 50% 50%; }
+.si-arcs { animation: si-spin 36s linear infinite; transform-origin: 50% 50%; }
+.si-arcs2 { animation: si-spin 54s linear infinite reverse; transform-origin: 50% 50%; }
+.si-ring { position: absolute; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--purple) 18%, transparent); }
+.si-ring::after { content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--card); border: 2px solid var(--purple);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--purple) 12%, transparent), 0 0 18px color-mix(in srgb, var(--purple) 75%, transparent); }
+.si-r1 { inset: 62px; animation: si-spin 24s linear infinite; }
+.si-r2 { inset: 22px; border-color: color-mix(in srgb, var(--purple) 11%, transparent); animation: si-spin 46s linear infinite reverse; }
+.si-r2::after { width: 6px; height: 6px; margin-left: -3px; top: -3px; border: 0; background: var(--indigo); box-shadow: 0 0 0 4px color-mix(in srgb, var(--indigo) 10%, transparent); }
+@keyframes si-spin { to { transform: rotate(360deg); } }
+
+.si-halo { position: absolute; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--purple) 34%, transparent), color-mix(in srgb, var(--purple) 0%, transparent)); animation: si-breathe 7s ease-in-out infinite; }
+.si-core { position: relative; width: 150px; height: 150px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 34% 28%, var(--card) 0%, color-mix(in srgb, var(--card) 92%, transparent) 12%, var(--lav-2) 40%, color-mix(in srgb, var(--purple) 76%, var(--card)) 76%, var(--purple-700) 100%);
+  box-shadow: 0 44px 80px -30px color-mix(in srgb, var(--purple-700) 75%, transparent), 0 0 0 10px color-mix(in srgb, var(--card) 34%, transparent), 0 0 0 11px color-mix(in srgb, var(--card) 70%, transparent),
+    inset 0 -26px 40px -18px color-mix(in srgb, var(--indigo) 50%, transparent), inset 0 16px 28px -10px color-mix(in srgb, var(--card) 95%, transparent);
+  animation: si-float 9s ease-in-out infinite; }
+/* light moving inside the glass */
+.si-core::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; filter: blur(12px);
+  background: conic-gradient(from 0deg, color-mix(in srgb, var(--card) 0%, transparent) 0deg, color-mix(in srgb, var(--card) 75%, transparent) 60deg, color-mix(in srgb, var(--card) 0%, transparent) 130deg, color-mix(in srgb, var(--lav-2) 70%, transparent) 215deg, color-mix(in srgb, var(--card) 0%, transparent) 290deg);
+  mix-blend-mode: soft-light; animation: si-spin 16s linear infinite; }
+/* the specular highlight */
+.si-core::after { content: ""; position: absolute; left: 20%; top: 12%; width: 46%; height: 30%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--card) 95%, transparent), color-mix(in srgb, var(--card) 0%, transparent)); transform: rotate(-24deg); }
+.si-iris { position: absolute; width: 150px; height: 150px; border-radius: 50%; pointer-events: none; animation: si-float 9s ease-in-out infinite; }
+.si-iris i { position: absolute; inset: 0; margin: auto; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--card) 55%, transparent); }
+.si-iris i:nth-child(1) { width: 58%; height: 58%; }
+.si-iris i:nth-child(2) { width: 30%; height: 30%; border-color: color-mix(in srgb, var(--card) 75%, transparent); }
+.si-iris b { position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border-radius: 50%; background: var(--card); box-shadow: 0 0 14px 4px color-mix(in srgb, var(--card) 90%, transparent); animation: si-pulse 3.6s ease-in-out infinite; }
+@keyframes si-breathe { 50% { transform: scale(1.14); opacity: .75; } }
+@keyframes si-float { 50% { transform: translateY(-6px); } }
+@keyframes si-pulse { 50% { transform: scale(1.5); opacity: .7; } }
+
+.si-page h1 { margin: 0; font-family: var(--font); font-size: 40px; line-height: 1.05; font-weight: 300; letter-spacing: -1.1px; color: var(--indigo); }
+.si-page h1 b { font-weight: 600; }
+.si-sub { margin: 10px 0 32px; font-size: 11.5px; letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; color: var(--purple-700); font-weight: 600; }
+
+.si-google { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 60px; padding: 0 16px; border-radius: var(--r-chip); cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--card) 95%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--card) 92%, transparent), color-mix(in srgb, var(--card) 66%, transparent)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  color: var(--indigo); font: 600 15.5px var(--font);
+  box-shadow: 0 22px 44px -20px color-mix(in srgb, var(--purple-700) 60%, transparent), 0 2px 0 color-mix(in srgb, var(--card) 90%, transparent) inset, 0 -10px 20px -12px color-mix(in srgb, var(--purple) 25%, transparent) inset;
+  transition: transform 160ms var(--ease), box-shadow 160ms var(--ease); }
+.si-google:hover { transform: translateY(-2px); box-shadow: 0 30px 56px -20px color-mix(in srgb, var(--purple-700) 75%, transparent), 0 2px 0 color-mix(in srgb, var(--card) 90%, transparent) inset, 0 -10px 20px -12px color-mix(in srgb, var(--purple) 30%, transparent) inset, 0 0 0 6px color-mix(in srgb, var(--purple) 8%, transparent); }
+/* Focus: the design's soft 4 px ring, plus a solid 2 px line so the ring is visible on the pale background. */
+.si-google:focus-visible { outline: 2px solid var(--purple); outline-offset: 3px; box-shadow: 0 22px 44px -20px color-mix(in srgb, var(--purple-700) 60%, transparent), 0 0 0 4px color-mix(in srgb, var(--purple) 22%, transparent); }
+.si-g { width: 32px; height: 32px; border-radius: 50%; background: var(--card); display: grid; place-items: center; flex: none; box-shadow: 0 4px 10px -4px color-mix(in srgb, var(--indigo) 35%, transparent); }
+.si-g svg { width: 18px; height: 18px; }
+
+/* The quiet line under the button: what the button does today. */
+.si-note { margin: 14px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+
+@media (max-height: 800px) {
+  .si-orbit { width: 300px; height: 300px; } .si-r1 { inset: 50px; } .si-r2 { inset: 16px; }
+  .si-core, .si-iris { width: 128px; height: 128px; } .si-halo { width: 210px; height: 210px; }
+}
+@media (max-width: 480px) {
+  .si-maker { padding: 20px 20px 0; } .si-maker svg { height: 38px; }
+  .si-orbit { width: 280px; height: 280px; } .si-r1 { inset: 46px; } .si-r2 { inset: 14px; }
+  .si-core, .si-iris { width: 120px; height: 120px; } .si-halo { width: 200px; height: 200px; }
+  .si-page h1 { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .si-light, .si-ring, .si-dial, .si-arcs, .si-arcs2, .si-halo, .si-core, .si-core::before, .si-iris, .si-iris b { animation: none; }
+  .si-google { transition: none; } .si-google:hover { transform: none; }
+}

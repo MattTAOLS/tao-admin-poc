@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAO Admin · Sign in (design F, 2050, v3)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Tokens copied from contracts/tokens.css. Design proposal only: the button does nothing. */
+  :root {
+    --cream: #fffaf3; --indigo: #2a255f; --purple: #743aee; --purple-700: #5f29d6; --lav: #f2ecff; --lav-2: #e7dcff; --muted: #6e687a;
+    --font: 'Plus Jakarta Sans', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+    --focus: 0 0 0 4px rgba(116,58,238,.22); --ease: cubic-bezier(.2,.7,.2,1);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 14px/1.5 var(--font); color: var(--indigo); background: var(--cream); }
+  .page { position: relative; min-height: 100%; display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; isolation: isolate;
+    background: linear-gradient(165deg, var(--cream) 0%, var(--lav) 55%, var(--lav-2) 100%); }
+
+  /* Slow light: three soft fields drifting behind frosted glass */
+  .light { position: absolute; z-index: -2; border-radius: 50%; filter: blur(70px); will-change: transform; }
+  .l1 { width: 560px; height: 560px; left: 8%; top: 4%; background: rgba(116,58,238,.30); animation: drift1 26s var(--ease) infinite alternate; }
+  .l2 { width: 640px; height: 640px; right: 2%; bottom: -12%; background: rgba(95,41,214,.22); animation: drift2 32s var(--ease) infinite alternate; }
+  .l3 { width: 420px; height: 420px; right: 22%; top: 8%; background: rgba(255,250,243,.95); animation: drift3 22s var(--ease) infinite alternate; }
+  @keyframes drift1 { to { transform: translate(90px, 70px) scale(1.12); } }
+  @keyframes drift2 { to { transform: translate(-110px, -60px) scale(1.08); } }
+  @keyframes drift3 { to { transform: translate(-70px, 90px) scale(.92); } }
+  .page::after { content: ""; position: absolute; inset: 0; z-index: -1; -webkit-backdrop-filter: blur(30px) saturate(1.1); backdrop-filter: blur(30px) saturate(1.1); background: rgba(255,250,243,.28); }
+
+  /* Top left: who makes it */
+  .maker { display: flex; align-items: center; gap: 12px; padding: 28px 36px 0; }
+  .maker svg { height: 44px; width: auto; display: block; fill: #3f4444; }
+  .maker span { font-size: 13.5px; color: var(--muted); white-space: nowrap; }
+  .maker b { color: var(--indigo); font-weight: 600; }
+
+  .centre { display: grid; place-items: center; padding: 8px 24px 32px; }
+  .portal { text-align: center; width: min(400px, 100%); }
+
+  /* The portal: a breathing core of light inside a dial, arcs and two slow orbits */
+  .orbit { position: relative; width: 360px; height: 360px; margin: 0 auto 6px; display: grid; place-items: center; }
+  .orbit > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .dial { animation: spin 120s linear infinite; transform-origin: 50% 50%; }
+  .arcs { animation: spin 36s linear infinite; transform-origin: 50% 50%; }
+  .arcs2 { animation: spin 54s linear infinite reverse; transform-origin: 50% 50%; }
+  .ring { position: absolute; border-radius: 50%; border: 1px solid rgba(116,58,238,.18); }
+  .ring::after { content: ""; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: #fff; border: 2px solid var(--purple); box-shadow: 0 0 0 5px rgba(116,58,238,.12), 0 0 18px rgba(116,58,238,.75); }
+  .r1 { inset: 62px; animation: spin 24s linear infinite; }
+  .r2 { inset: 22px; border-color: rgba(116,58,238,.11); animation: spin 46s linear infinite reverse; }
+  .r2::after { width: 6px; height: 6px; margin-left: -3px; top: -3px; border: 0; background: var(--indigo); box-shadow: 0 0 0 4px rgba(42,37,95,.10); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .halo { position: absolute; width: 250px; height: 250px; border-radius: 50%; background: radial-gradient(closest-side, rgba(116,58,238,.34), rgba(116,58,238,0)); animation: breathe 7s ease-in-out infinite; }
+  .core { position: relative; width: 150px; height: 150px; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 34% 28%, #fff 0%, rgba(255,255,255,.92) 12%, var(--lav-2) 40%, rgba(150,104,244,.95) 76%, var(--purple-700) 100%);
+    box-shadow: 0 44px 80px -30px rgba(95,41,214,.75), 0 0 0 10px rgba(255,255,255,.34), 0 0 0 11px rgba(255,255,255,.7),
+      inset 0 -26px 40px -18px rgba(42,37,95,.50), inset 0 16px 28px -10px rgba(255,255,255,.95);
+    animation: float 9s ease-in-out infinite; }
+  /* light moving inside the glass */
+  .core::before { content: ""; position: absolute; inset: -12%; border-radius: 50%; filter: blur(12px);
+    background: conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.75) 60deg, rgba(255,255,255,0) 130deg, rgba(231,220,255,.7) 215deg, rgba(255,255,255,0) 290deg);
+    mix-blend-mode: soft-light; animation: spin 16s linear infinite; }
+  /* the specular highlight */
+  .core::after { content: ""; position: absolute; left: 20%; top: 12%; width: 46%; height: 30%; border-radius: 50%; background: radial-gradient(closest-side, rgba(255,255,255,.95), rgba(255,255,255,0)); transform: rotate(-24deg); }
+  .iris { position: absolute; width: 150px; height: 150px; border-radius: 50%; pointer-events: none; animation: float 9s ease-in-out infinite; }
+  .iris i { position: absolute; inset: 0; margin: auto; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); }
+  .iris i:nth-child(1) { width: 58%; height: 58%; } .iris i:nth-child(2) { width: 30%; height: 30%; border-color: rgba(255,255,255,.75); }
+  .iris b { position: absolute; inset: 0; margin: auto; width: 9px; height: 9px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 4px rgba(255,255,255,.9); animation: pulseCore 3.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { transform: scale(1.14); opacity: .75; } }
+  @keyframes float { 50% { transform: translateY(-6px); } }
+  @keyframes pulseCore { 50% { transform: scale(1.5); opacity: .7; } }
+
+  h1 { margin: 0; font-size: 40px; line-height: 1.05; font-weight: 300; letter-spacing: -1.1px; color: var(--indigo); }
+  h1 b { font-weight: 600; }
+  .sub { margin: 10px 0 32px; font-size: 11.5px; letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; color: var(--purple-700); font-weight: 600; }
+
+  .google { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; gap: 12px; height: 60px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.95); background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.66)); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    color: var(--indigo); font: 600 15.5px var(--font);
+    box-shadow: 0 22px 44px -20px rgba(95,41,214,.60), 0 2px 0 rgba(255,255,255,.9) inset, 0 -10px 20px -12px rgba(116,58,238,.25) inset;
+    transition: transform 160ms var(--ease), box-shadow 160ms var(--ease); }
+  .google:hover { transform: translateY(-2px); box-shadow: 0 30px 56px -20px rgba(95,41,214,.75), 0 2px 0 rgba(255,255,255,.9) inset, 0 -10px 20px -12px rgba(116,58,238,.30) inset, 0 0 0 6px rgba(116,58,238,.08); }
+  .google:focus-visible { outline: none; box-shadow: 0 22px 44px -20px rgba(95,41,214,.60), var(--focus); }
+  .google .g { width: 32px; height: 32px; border-radius: 50%; background: #fff; display: grid; place-items: center; flex: none; box-shadow: 0 4px 10px -4px rgba(42,37,95,.35); }
+  .google svg { width: 18px; height: 18px; }
+
+  .foot { display: flex; justify-content: center; padding: 0 24px 26px; }
+  .foot a { font-size: 12.5px; font-weight: 600; color: var(--purple-700); text-decoration: none; padding: 8px 16px; border-radius: 999px; background: rgba(255,255,255,.5); border: 1px solid rgba(255,255,255,.8); }
+  .foot a:hover { background: rgba(255,255,255,.8); }
+
+  @media (max-height: 800px) { .orbit { width: 300px; height: 300px; } .r1 { inset: 50px; } .r2 { inset: 16px; } .core, .iris { width: 128px; height: 128px; } .halo { width: 210px; height: 210px; } }
+  @media (max-width: 480px) { .maker { padding: 20px 20px 0; } .maker svg { height: 38px; } .orbit { width: 280px; height: 280px; } .r1 { inset: 46px; } .r2 { inset: 14px; } .core, .iris { width: 120px; height: 120px; } .halo { width: 200px; height: 200px; } h1 { font-size: 34px; } }
+  @media (prefers-reduced-motion: reduce) { .light, .ring, .dial, .arcs, .arcs2, .halo, .core, .core::before, .iris, .iris b { animation: none; } .google { transition: none; } .google:hover { transform: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="light l1"></div><div class="light l2"></div><div class="light l3"></div>
+
+  <header class="maker">
+    <svg viewBox="0 0 67 70" role="img" aria-label="TAO"><path d="M43.6174 42.3754C40.0776 42.3754 39.3213 46.0859 39.3213 49.1191C39.3213 52.1523 39.957 55.8954 43.4968 55.8954C47.0366 55.8954 47.8543 52.0876 47.8543 48.8931C47.8543 45.9245 46.9774 42.3746 43.6181 42.3746L43.6174 42.3754Z"/><path d="M0 44.6145C0 58.645 8.4563 70 21.6121 70C46.6689 70 66.7143 50.9638 66.7143 23.9019V0.85907C57.6339 0.85907 0 11.5485 0 44.6145ZM15.8413 57.2843C14.268 57.7043 13.451 57.8976 11.9384 57.8976C10.4257 57.8976 9.4874 57.5103 9.06356 56.7683C8.76103 56.2524 8.63972 55.6063 8.63972 53.9931V42.6996H5.97758V40.8596C9.09352 40.8277 9.66862 38.7304 9.66862 34.2773H11.9077V40.8596H15.4482V42.6996H11.9077V54.1544C11.9077 55.3492 12.3322 55.6398 13.5117 55.6398C14.2073 55.6398 14.8431 55.5424 15.8413 55.3164V57.285V57.2843ZM33.9348 57.4128C32.9666 57.7994 32.1803 57.9288 31.3333 57.9288C29.3661 57.9288 28.7011 56.7029 28.5798 54.8948C27.7629 57.0567 25.2819 57.9935 23.2841 57.9935C20.6826 57.9935 18.6555 56.5088 18.6555 53.5395C18.6555 50.5702 20.8031 48.925 23.3454 47.9898C25.0393 47.3773 26.6126 46.9891 28.4286 46.7312V45.312C28.4286 43.0527 26.7646 42.278 25.1 42.278C24.0711 42.278 23.0422 42.5687 22.4978 43.0199C23.1328 43.3745 23.436 43.8913 23.436 44.6012C23.436 45.8271 22.5884 46.5691 21.5595 46.5691C20.1681 46.5691 19.4717 45.6011 19.4717 44.2131C19.4717 41.0186 23.2833 40.2439 25.5231 40.2439C28.1852 40.2439 31.6044 41.1799 31.6044 44.6005V54.4747C31.6044 55.4099 31.7557 55.83 32.542 55.83C32.9965 55.83 33.4803 55.6367 33.9341 55.4107V57.4121L33.9348 57.4128ZM43.4361 57.9288C38.3829 57.9288 35.72 54.0889 35.72 48.9577C35.72 43.8266 38.958 40.2774 43.7379 40.2774C48.5178 40.2774 51.4539 44.1173 51.4539 49.1191C51.4539 54.1209 48.3679 57.9288 43.4361 57.9288Z"/><path d="M21.9834 52.927C21.9834 54.2822 22.8004 55.3796 24.0712 55.3796C26.4921 55.3796 28.4287 53.5395 28.4287 50.9264V48.699C27.551 48.699 21.9834 49.7324 21.9834 52.9262V52.927Z"/></svg>
+    <span>A <b>TAO Solutions</b> product</span>
+  </header>
+
+  <main class="centre">
+    <div class="portal">
+      <div class="orbit" aria-hidden="true">
+        <svg viewBox="0 0 360 360">
+          <defs>
+            <linearGradient id="arcA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#743aee" stop-opacity=".9"/><stop offset="1" stop-color="#743aee" stop-opacity="0"/></linearGradient>
+            <linearGradient id="arcB" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a255f" stop-opacity=".55"/><stop offset="1" stop-color="#2a255f" stop-opacity="0"/></linearGradient>
+          </defs>
+          <!-- the dial: sixty fine ticks, every fifth one longer -->
+          <g class="dial">
+            <circle cx="180" cy="180" r="176" fill="none" stroke="#2a255f" stroke-opacity=".22" stroke-width="5" stroke-dasharray="1 17.43"/>
+            <circle cx="180" cy="180" r="174" fill="none" stroke="#743aee" stroke-opacity=".5" stroke-width="9" stroke-dasharray="1.4 90.71"/>
+          </g>
+          <g class="arcs">
+            <circle cx="180" cy="180" r="140" fill="none" stroke="url(#arcA)" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="210 670"/>
+            <circle cx="180" cy="180" r="140" fill="none" stroke="url(#arcB)" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="90 790" stroke-dashoffset="-470"/>
+          </g>
+          <g class="arcs2">
+            <circle cx="180" cy="180" r="100" fill="none" stroke="url(#arcA)" stroke-width="2" stroke-linecap="round" stroke-dasharray="120 508"/>
+          </g>
+        </svg>
+        <span class="ring r2"></span><span class="ring r1"></span>
+        <div class="halo"></div>
+        <div class="core"></div>
+        <div class="iris"><i></i><i></i><b></b></div>
+      </div>
+      <h1><b>TAO</b> Admin</h1>
+      <p class="sub">Portal</p>
+      <button class="google" type="button">
+        <span class="g"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg></span>
+        Continue with Google
+      </button>
+    </div>
+  </main>
+
+  <footer class="foot"><a href="#">Trouble signing in?</a></footer>
+</div>
+</body>
+</html>

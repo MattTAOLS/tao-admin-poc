@@ -9,6 +9,8 @@ import { useSession, type Session } from './session'
 import { refreshMe, refreshUnread } from './api'
 import type { SeedUser } from './users'
 import taoLogo from './assets/tao-teardrop.png'
+import { FrontPage } from './FrontPage'
+import { enter, leave, useEntered } from './gate'
 
 /** How often the sidebar badge re-reads the unread count, besides on every navigation. */
 export const UNREAD_POLL_MS = 60_000
@@ -184,7 +186,7 @@ function Shell({ shell, role, userId, onPick }: { shell: ShellId; role: Role; us
         <NavGroup label="Workspace" pages={pages.filter(p => p.nav === 'main' && inNav(p) && !(shell !== 'admin' && p.path === base))} isActive={isActive} badge={badge} />
         <NavGroup label="Account" pages={pages.filter(p => p.nav === 'account' && inNav(p))} isActive={isActive} />
         <div className="foot">
-          <RoleSwitcher role={role} userId={session.userId} userName={session.me?.user?.name} mode={session.mode} onPick={onPick} />
+          <RoleSwitcher role={role} userId={session.userId} userName={session.me?.user?.name} mode={session.mode} onPick={onPick} onSignOut={leave} />
         </div>
       </aside>
       <div className="main">
@@ -206,7 +208,13 @@ function Shell({ shell, role, userId, onPick }: { shell: ShellId; role: Role; us
   )
 }
 
+/** The front page first; the app once its button was pressed (the flag in gate.ts). The front page keeps the address the
+ * person asked for, so the button lands there. */
 export function App() {
+  return useEntered() ? <AppInside /> : <FrontPage onEnter={enter} />
+}
+
+function AppInside() {
   const [role, setRoleState] = useState<Role>(loadRole())
   const [userId, setUserId] = useState<string | null>(loadUserId())
   const session = useSession()
