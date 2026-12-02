@@ -52,6 +52,7 @@ code { font-family: var(--mono); font-size: .92em; }
 .rolemenu__opt.is-current { color: var(--indigo); font-weight: 600; }
 .rolemenu__check { margin-left: auto; color: var(--purple); opacity: 0; flex: none; }
 .rolemenu__opt.is-current .rolemenu__check { opacity: 1; }
+.rolemenu__signout { margin-top: 4px; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; padding-top: 10px; font-weight: 600; color: var(--indigo); }
 
 /* ---------- Main column ---------- */
 .main { min-width: 0; position: relative; }

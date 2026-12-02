@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react'
 import { MemoryRouter } from 'react-router-dom'
 import { App, RouteLoading } from './App'
 import { KEY, type Role } from './roles'
+import { resetGate } from './gate'
+import { FrontPage } from './FrontPage'
 import { usePageHeader } from './header'
 import { Button, UploadStatusPill, StatePanel, icons } from '@/design/components'
 
@@ -15,6 +17,7 @@ const meta: Meta<Args> = {
   },
   render: ({ role, path }) => {
     try { localStorage.setItem(KEY, role) } catch { /* storage may be blocked */ }
+    resetGate(true)   // past the front page
     return <MemoryRouter key={role + path} initialEntries={[path]}><App /></MemoryRouter>
   },
 }
@@ -41,6 +44,7 @@ function ReviewDemo() {
 export const PageSetsHeader: S = {
   render: () => {
     try { localStorage.setItem(KEY, 'tao_admin') } catch { /* ignore */ }
+    resetGate(true)
     return (
       <MemoryRouter initialEntries={['/admin/help']}>
         <HeaderOverride />
@@ -52,5 +56,8 @@ function HeaderOverride() {
   // ReviewDemo stands in for a registered page: it only sets the top bar, its body is hidden.
   return <><App /><div hidden><ReviewDemo /></div></>
 }
+
+/** The front page shown before the app (design F 2050 v3). The button does nothing in this story. */
+export const FrontPageStory: S = { name: 'Front page', render: () => <FrontPage onEnter={() => {}} /> }
 
 export const RouteLoadingState: S = { render: () => <div style={{ padding: 28, background: 'var(--cream)', minHeight: '100vh' }}><RouteLoading /></div> }

@@ -27,11 +27,13 @@ export type RoleSwitcherProps = {
   userName?: string
   mode: SessionMode
   onPick: (u: SeedUser) => void
+  /** Shows one last item, "Sign out", which returns to the front page. */
+  onSignOut?: () => void
 }
 
 /** The sidebar footer user card. Doubles as "Sign in as (POC)": click (or Enter / Space / Arrow Up) opens a menu of the
  * seeded users grouped by role; arrows move, Enter picks, Escape closes and returns focus. It stands in for real sign-in. */
-export function RoleSwitcher({ role, userId, userName, mode, onPick }: RoleSwitcherProps) {
+export function RoleSwitcher({ role, userId, userName, mode, onPick, onSignOut }: RoleSwitcherProps) {
   const [open, setOpen] = useState(false)
   const current = () => Math.max(0, ITEMS.findIndex(u => u.id === userId && mode !== 'role-only'))
   const [active, setActive] = useState(current)
@@ -45,7 +47,7 @@ export function RoleSwitcher({ role, userId, userName, mode, onPick }: RoleSwitc
 
   useEffect(() => {
     if (!open) return
-    menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"]')[active]?.focus()
+    menu.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"],[role="menuitem"]')[active]?.focus()
   }, [open, active])
   useEffect(() => {
     if (!open) return
@@ -62,7 +64,7 @@ export function RoleSwitcher({ role, userId, userName, mode, onPick }: RoleSwitc
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); openMenu() }
   }
   const onMenuKey = (e: KeyboardEvent) => {
-    const n = ITEMS.length
+    const n = ITEMS.length + (onSignOut ? 1 : 0)   // Sign out is the last stop
     if (e.key === 'ArrowDown') { e.preventDefault(); setActive(i => (i + 1) % n) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => (i - 1 + n) % n) }
     else if (e.key === 'Home') { e.preventDefault(); setActive(0) }
@@ -96,6 +98,13 @@ export function RoleSwitcher({ role, userId, userName, mode, onPick }: RoleSwitc
               })}
             </div>
           ))}
+          {onSignOut && (
+            <div role="menuitem" tabIndex={active === ITEMS.length ? 0 : -1} className="rolemenu__opt rolemenu__signout"
+              onClick={() => { close(false); onSignOut() }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(false); onSignOut() } }}
+              onMouseEnter={() => setActive(ITEMS.length)}>
+              <span>Sign out</span>
+            </div>
+          )}
         </div>
       )}
       <button ref={btn} type="button" className="usercard__btn" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
