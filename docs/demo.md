@@ -19,7 +19,7 @@ docker compose exec api python -m app.seed  # Git Bash: prefix MSYS_NO_PATHCONV=
 cd tests/e2e
 npm ci
 npx playwright install chromium
-npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-16 (news steps skipped), 40-70 minutes on a busy host
+npm run test:e2e                            # setup + steps 1-7 + negatives + steps 9-17 (news steps skipped), 40-70 minutes on a busy host
 npm run lighthouse                          # optional: accessibility on the four main pages, after test:e2e
 ```
 
@@ -723,6 +723,32 @@ With the switch off (the default):
 Not checked by this step: the Audit log's month counts and its CSV export come from the server and still include
 news entries where a database already holds them. A fresh installation has none.
 
+## Journey 12 — the front page (wave I)
+
+### Step 17. The front page comes first
+
+`specs/17-front-page.spec.ts`. The design was signed off by Matt on 2026-12-02
+(`docs/design/tao-admin-poc_Front-Page-F-2050_v3.html`). Google sign-in is not switched on yet: Matt decided the
+same day to add it after the testers' next round. Until then the button opens the app for anyone, and the page says
+so.
+
+Opening any address of the app in a new browser shows the front page: the TAO teardrop and "A TAO Solutions product"
+top left, the portal, "TAO Admin", the "Continue with Google" button and the line "Google sign-in is not switched on
+yet. This button opens the app." The page asks the API nothing.
+
+![The front page](demo/17-front-page.png)
+
+Pressing the button opens the app at the address that was asked for (the Approval queue in the test), with the role
+card as before. The choice is kept in the browser (`localStorage`, key `tao.entered`), so a reload and a second tab
+open the app directly. "Sign out", the last item of the sidebar user card's menu, clears it: the front page is back
+in that tab and in every other tab of the browser.
+
+Every other step of this walkthrough starts past the front page (`enterApp` in `tests/e2e/lib/ui.ts` sets the key
+before each page load), because those steps are about the app.
+
+Parked, not built: real Google sign-in (sessions, who gets in, the audit entries). Its contract, database change
+and setup guide are on the branch `parked/google-auth`.
+
 ## Acceptance (build plan), measured 2026-11-04
 
 Two runs on the QA stack (Windows 11, Docker Desktop), each from `docker compose down -v`, then `up -d` (images
@@ -813,3 +839,9 @@ the published ports while `127.0.0.1` did, so this run used `E2E_WEB_URL=http://
 Review Roll-forward width, measured in the browser at 1440 x 900 before and after (space for the table: 1,110 px):
 TLFC LP 1,811 to 1,110, Finloc 1,820 to 1,110, TLFC (Leases) 1,550 to 1,110, Dynamic 1,267 to 1,110. No sideways
 scroll on any of the five deals measured (Moneda too).
+
+**Wave I run, 2026-12-02.** On `integration/front-page` (1ec2e81, the same files as `main` at dc2fa72), private
+stack, fresh database, news off: 52 tests, 44 passed, 8 skipped (the news steps 12c, 12g, 13a to 13f), none failed,
+15 min 6 s. Steps 16 (news hidden) and 17 (front page) passed in the same run. Screenshots retaken by that run.
+Lighthouse accessibility after the run: 100 on the TAO Admin dashboard, the Review report, the Portfolio executive
+summary and the Deal page. The front page itself was not run through Lighthouse.
